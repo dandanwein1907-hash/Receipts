@@ -12,7 +12,7 @@ export async function GET() {
         model: configured ? AI_MODEL : null,
         help: configured
           ? null
-          : "Set ANTHROPIC_API_KEY in .env.local (server-side only) and restart. Until then, demo mode uses clearly-labeled sample data.",
+          : "Set ANTHROPIC_API_KEY as a server-side env var (Vercel: Project → Settings → Environment Variables, then redeploy; locally: .env.local). Until then, demo mode uses clearly-labeled sample data.",
       },
       storage: "local", // raw chats live in this browser's IndexedDB only
     },
