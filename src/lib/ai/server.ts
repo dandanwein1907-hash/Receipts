@@ -2,7 +2,9 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type * as z from "zod/v4";
-import { AI_MODEL, aiConfigured } from "./config";
+import { AI_MODEL, aiConfigured, aiProvider } from "./config";
+import { AiError } from "./errors";
+import { geminiStructured } from "./gemini";
 import { SYSTEM } from "./prompts";
 
 let client: Anthropic | null = null;
@@ -11,14 +13,7 @@ export function anthropic(): Anthropic {
   return client;
 }
 
-export class AiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
-    super(message);
-  }
-}
+export { AiError };
 
 type Effort = "low" | "medium" | "high";
 
@@ -27,7 +22,8 @@ type Effort = "low" | "medium" | "high";
  * evidence) reused across calls; `task` is the per-call instruction.
  */
 export async function structured<S extends z.ZodType>(schema: S, opts: { shared: string; task: string; effort?: Effort; maxTokens?: number }): Promise<z.infer<S>> {
-  if (!aiConfigured()) throw new AiError("AI isn't configured on this server. Set ANTHROPIC_API_KEY.", 503);
+  if (!aiConfigured()) throw new AiError("AI isn't configured on this server. Set GEMINI_API_KEY (free tier) or ANTHROPIC_API_KEY.", 503);
+  if (aiProvider() === "gemini") return geminiStructured(schema, opts);
   try {
     const res = await anthropic().beta.messages.parse({
       model: AI_MODEL,

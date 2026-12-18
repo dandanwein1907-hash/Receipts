@@ -12,6 +12,8 @@ export interface AiStatus {
   configured: boolean;
   model: string | null;
   help: string | null;
+  provider?: "anthropic" | "gemini" | null;
+  dataNotice?: string | null;
 }
 
 let cached: AiStatus | null = null;
@@ -86,7 +88,7 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
       <div className="border border-dashed border-rule-strong p-5">
         <Label>AI not configured</Label>
         <p className="mt-2 text-[14px] text-paper-dim">
-          Statistics work without AI. Profiles, rankings, roasts, the courtroom and the investigator need a server-side <code className="font-mono text-paper">ANTHROPIC_API_KEY</code>. Want to see what they look like? Open the sample case from the import page.
+          Statistics work without AI. Profiles, rankings, roasts, the courtroom and the investigator need a server-side <code className="font-mono text-paper">GEMINI_API_KEY</code> (free tier) or <code className="font-mono text-paper">ANTHROPIC_API_KEY</code>. Want to see what they look like? Open the sample case from the import page.
         </p>
       </div>
     );
@@ -107,6 +109,11 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
           <p className="mt-2 flex items-center gap-1.5 text-[12px] text-paper-faint">
             <IconShield size={13} /> Phone numbers, emails and addresses are masked first. Excluded people&apos;s words are never sent.
           </p>
+          {ai.dataNotice && (
+            <p className="mt-2 flex gap-1.5 border-l-2 border-heat pl-2 text-[12.5px] text-paper-dim">
+              <IconWarning size={13} className="mt-0.5 shrink-0 text-heat" /> {ai.dataNotice}
+            </p>
+          )}
         </div>
         <Button onClick={start} variant={has ? "outline" : "primary"}>
           <IconSpark size={16} /> {has ? "Re-run" : "Investigate"}

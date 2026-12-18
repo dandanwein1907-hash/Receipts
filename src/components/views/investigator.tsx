@@ -194,6 +194,7 @@ export function InvestigatorView() {
         <p className="mt-4 border-l-2 border-heat pl-3 text-[13.5px] text-paper-dim">{c.isDemo ? "Sample case: the investigator runs in search-only mode (keyword retrieval, no AI) so nothing here is generated." : "AI isn't configured on this server, so the investigator runs in search-only mode."}</p>
       )}
 
+      {aiMode && ai?.dataNotice && <p className="mt-4 border-l-2 border-heat pl-3 text-[13px] text-paper-dim">{ai.dataNotice}</p>}
       <div className="mt-10 flex flex-col gap-12">
         {items.length === 0 && (
           <div>

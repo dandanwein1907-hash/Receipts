@@ -64,9 +64,11 @@ Legend: ✅ done & verified · 🟡 built, not verifiable here · ⬜ not starte
 
 **Wrapped (M8)** — up to 16 story slides (counted + AI), tap/keyboard nav, PNG export in-browser, "hide names" swaps names (incl. inside quotes) for Suspect A/B/…, PII always redacted.
 
-**Security/quality (M9)** — keys server-only, same-origin check, per-IP rate limit, body caps, zod on every request + response, PII redaction before AI, security headers, no server storage, per-case delete + delete-all, case switcher. CI workflow. 29 tests.
+**Security/quality (M9)** — keys server-only, same-origin check, per-IP rate limit, body caps, zod on every request + response, PII redaction before AI, security headers, no server storage, per-case delete + delete-all, case switcher. CI workflow. 34 tests.
 
-**Verified** — `lint`, `typecheck`, `test` (29/29), `build` clean. Playwright: demo case through all 9 sections, real WhatsApp file import → review → overview, investigator search mode, Wrapped navigation, mobile 390px — zero console errors.
+**Verified** — `lint`, `typecheck`, `test` (34/34), `build` clean. Playwright: demo case through all 9 sections, real WhatsApp file import → review → overview, investigator search mode, Wrapped navigation, mobile 390px — zero console errors.
+
+**Free AI option** — Google Gemini via REST (`src/lib/ai/gemini.ts`): JSON mode + zod schema in prompt + one repair retry, SSE streaming for the investigator, friendly quota/safety errors. Selected automatically when only `GEMINI_API_KEY` is set. Free-tier data-use notice shown in the analyze panel, investigator and privacy page. Tested with a mocked Gemini server; not yet run against the real API.
 
 **Known limits / next**
 - Live AI output quality unverified (see 🟡).

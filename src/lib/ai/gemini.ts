@@ -1,0 +1,97 @@
+import "server-only";
+/**
+ * Google Gemini over plain REST (no SDK). Used when GEMINI_API_KEY is set —
+ * Gemini has a free tier. Structured output = JSON mode + the zod schema as
+ * JSON Schema in the prompt, then zod validation with one repair retry.
+ */
+import * as z from "zod/v4";
+import { aiModel } from "./config";
+import { AiError } from "./errors";
+import { SYSTEM } from "./prompts";
+
+const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const key = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
+
+type Part = { text: string };
+type Content = { role: "user" | "model"; parts: Part[] };
+
+async function call(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const res = await fetch(`${BASE}/${aiModel("gemini")}:${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
+    body: JSON.stringify(body),
+    signal: signal ?? AbortSignal.timeout(5 * 60_000),
+  });
+  if (!res.ok) {
+    const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    const msg = j.error?.message ?? "";
+    if (res.status === 400 && /API key/i.test(msg)) throw new AiError("The server's Gemini key was rejected. Check GEMINI_API_KEY.", 503);
+    if (res.status === 401 || res.status === 403) throw new AiError("The server's Gemini key was rejected. Check GEMINI_API_KEY.", 503);
+    if (res.status === 429) throw new AiError("Gemini's free-tier limit was hit. Wait a minute and retry (or use a smaller chat).", 429);
+    if (res.status === 404) throw new AiError(`Gemini model not found: ${aiModel("gemini")}. Set GEMINI_MODEL.`, 503);
+    throw new AiError(`Gemini error (${res.status})${msg ? `: ${msg.slice(0, 200)}` : ""}`, 502);
+  }
+  return res;
+}
+
+function textOf(j: { candidates?: Array<{ content?: { parts?: Part[] }; finishReason?: string }>; promptFeedback?: { blockReason?: string } }) {
+  if (j.promptFeedback?.blockReason) throw new AiError("Gemini blocked this request. Try excluding sensitive messages and run again.", 422);
+  const c = j.candidates?.[0];
+  if (c?.finishReason === "SAFETY" || c?.finishReason === "PROHIBITED_CONTENT") throw new AiError("Gemini declined this request. Try excluding sensitive messages and run again.", 422);
+  if (c?.finishReason === "MAX_TOKENS") throw new AiError("The model ran out of room for this step. Try again or analyze a smaller chat.", 502);
+  return (c?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+}
+
+const stripFence = (s: string) => s.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+
+export async function geminiStructured<S extends z.ZodType>(schema: S, opts: { shared: string; task: string; maxTokens?: number }): Promise<z.infer<S>> {
+  const jsonSchema = JSON.stringify(z.toJSONSchema(schema));
+  const contents: Content[] = [{ role: "user", parts: [{ text: opts.shared }, { text: `${opts.task}\n\nRespond with ONE JSON object that matches this JSON Schema exactly (no prose, no markdown):\n${jsonSchema}` }] }];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await call("generateContent", {
+      systemInstruction: { parts: [{ text: SYSTEM }] },
+      contents,
+      generationConfig: { responseMimeType: "application/json", maxOutputTokens: Math.min(opts.maxTokens ?? 16000, 65000), temperature: 0.9 },
+    });
+    const raw = textOf(await res.json());
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(stripFence(raw));
+    } catch {
+      parsed = undefined;
+    }
+    const r = schema.safeParse(parsed);
+    if (r.success) return r.data;
+    // one repair round: show the model its own output and the validation error
+    contents.push({ role: "model", parts: [{ text: raw.slice(0, 60_000) }] });
+    contents.push({ role: "user", parts: [{ text: `That didn't match the schema: ${r.error ? r.error.message.slice(0, 2000) : "invalid JSON"}. Return the corrected JSON object only.` }] });
+  }
+  throw new AiError("The model returned something unreadable. Try again.", 502);
+}
+
+/** Streams plain text deltas. */
+export async function* geminiStream(contents: Content[], signal?: AbortSignal): AsyncGenerator<string> {
+  const res = await call("streamGenerateContent?alt=sse", { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { maxOutputTokens: 8000 } }, signal);
+  const reader = res.body!.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      try {
+        const t = textOf(JSON.parse(line.slice(5)));
+        if (t) yield t;
+      } catch (e) {
+        if (e instanceof AiError) throw e;
+      }
+    }
+  }
+}
+
+export type { Content as GeminiContent };

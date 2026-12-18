@@ -2,7 +2,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { AnswerReqZ } from "@/lib/ai/schemas";
 import { errorResponse, readBody } from "@/lib/ai/guard";
 import { anthropic, toAiError, AiError } from "@/lib/ai/server";
-import { AI_MODEL, aiConfigured } from "@/lib/ai/config";
+import { AI_MODEL, aiConfigured, aiProvider } from "@/lib/ai/config";
+import { geminiStream } from "@/lib/ai/gemini";
 import { ANSWER_INSTRUCTIONS, rosterBlock, SYSTEM } from "@/lib/ai/prompts";
 
 export const maxDuration = 300;
@@ -13,6 +14,29 @@ export async function POST(req: Request) {
     if (!aiConfigured()) throw new AiError("AI isn't configured on this server.", 503);
     const b = await readBody(req, AnswerReqZ, 400_000);
     const context = `${rosterBlock(b.roster)}\n\nSTATS:\n${b.digest}\n\nEXCERPTS (retrieved from the real chat for this question):\n${b.excerpts}`;
+    const enc = new TextEncoder();
+    if (aiProvider() === "gemini") {
+      const ac = new AbortController();
+      const contents = [
+        ...b.history.map((h) => ({ role: h.role === "assistant" ? ("model" as const) : ("user" as const), parts: [{ text: h.content }] })),
+        { role: "user" as const, parts: [{ text: context }, { text: `${ANSWER_INSTRUCTIONS}\n\nQUESTION: ${b.question}` }] },
+      ];
+      const body = new ReadableStream<Uint8Array>({
+        async start(ctrl) {
+          try {
+            for await (const t of geminiStream(contents, ac.signal)) ctrl.enqueue(enc.encode(t));
+          } catch (e) {
+            ctrl.enqueue(enc.encode(`\n\n_Error: ${toAiError(e).message}_`));
+          } finally {
+            ctrl.close();
+          }
+        },
+        cancel() {
+          ac.abort();
+        },
+      });
+      return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     const messages: Anthropic.Beta.BetaMessageParam[] = [
       ...b.history.map((h) => ({ role: h.role, content: h.content })),
       {
@@ -32,7 +56,6 @@ export async function POST(req: Request) {
       output_config: { effort: "medium" },
       messages,
     });
-    const enc = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
       async start(ctrl) {
         try {
