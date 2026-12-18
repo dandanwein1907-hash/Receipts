@@ -1,69 +1,179 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Logo } from "@/components/brand/logo";
+import { buttonClass } from "@/components/ui/button";
+import { Label, Stamp, MessageLine, ExhibitTag } from "@/components/ui/primitives";
+import { NAV_ICONS, IconArrowRight, IconShield, IconLock, IconTrash } from "@/components/icons";
+import { SECTIONS } from "@/lib/nav";
+
+function Nav() {
+  return (
+    <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+      <Logo />
+      <nav className="flex items-center gap-1 sm:gap-3">
+        <Link href="/privacy" className={buttonClass("ghost", "sm", "hidden sm:inline-flex")}>
+          Privacy
+        </Link>
+        <Link href="/import" className={buttonClass("outline", "sm")}>
+          Open a case
+        </Link>
+      </nav>
+    </header>
+  );
+}
+
+/** Illustrative evidence board. Static marketing art — clearly not your data. */
+function EvidenceBoard() {
+  return (
+    <div className="relative">
+      <div className="relative border border-rule bg-ink-1 p-5 ruled">
+        <div className="mb-3 flex items-center justify-between">
+          <ExhibitTag n={14} />
+          <Label>illustration</Label>
+        </div>
+        <MessageLine author="Maya" colorIndex={1} time="2:14 AM">
+          ok but hear me out
+        </MessageLine>
+        <MessageLine author="Maya" colorIndex={1} time="2:14 AM">
+          what if we just
+        </MessageLine>
+        <MessageLine author="Maya" colorIndex={1} time="2:15 AM">
+          no wait
+        </MessageLine>
+        <MessageLine author="Theo" colorIndex={2} time="2:31 AM">
+          k
+        </MessageLine>
+        <MessageLine author="Maya" colorIndex={1} time="2:31 AM" highlight>
+          THEO I WROTE A WHOLE ESSAY
+        </MessageLine>
+      </div>
+      <div className="absolute -right-2 -bottom-6 sm:-right-6">
+        <Stamp tone="heat" rotate={-9}>
+          Yapper · Confirmed
+        </Stamp>
+      </div>
+      <div className="absolute -top-4 -left-3 hidden bg-mark px-2 py-1 font-mono text-[11px] font-semibold text-mark-ink sm:block" style={{ transform: "rotate(-3deg)" }}
+      >
+        4 msgs → 1 thought
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="min-h-dvh">
+      <Nav />
+
+      {/* Hero */}
+      <section className="mx-auto grid max-w-6xl gap-14 px-5 pt-10 pb-24 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:pt-20">
+        <div className="rise">
+          <Label className="text-paper-dim">Group chat intelligence · Case files since 2026</Label>
+          <h1 className="mt-5 font-display text-[56px] leading-[0.95] tracking-[-0.025em] text-balance sm:text-[84px]">
+            We read the group chat. <em className="italic text-mark">All</em> of it.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-6 max-w-[48ch] text-[17px] leading-relaxed text-paper-dim text-pretty">
+            Upload an export from WhatsApp, Discord, Telegram, Instagram or Messenger. Get rankings, roasts, a courtroom, a quote museum and a
+            Wrapped — every claim pinned to a real message.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Link href="/import" className={buttonClass("primary", "lg")}>
+              Open a case <IconArrowRight size={18} />
+            </Link>
+            <a href="#how" className={buttonClass("ghost", "lg")}>
+              How it works
+            </a>
+          </div>
+          <p className="mt-6 flex items-center gap-2 text-[13px] text-paper-faint">
+            <IconLock size={14} /> Your chat stays in this browser. No account. One click deletes it.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="rise mx-auto w-full max-w-md lg:max-w-none" style={{ animationDelay: "120ms" }}>
+          <EvidenceBoard />
         </div>
-      </main>
+      </section>
+
+      {/* Table of contents */}
+      <section className="border-y border-rule bg-ink-1">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <Label>Contents of the dossier</Label>
+              <h2 className="mt-3 font-display text-[40px] leading-none tracking-[-0.015em] sm:text-[52px]">Nine sections. Zero mercy.</h2>
+            </div>
+            <p className="max-w-[38ch] text-[14px] text-paper-dim">Statistics are counted, not guessed. The AI handles interpretation and comedy — and has to show its work.</p>
+          </div>
+          <ol className="mt-12 grid border-t border-l border-rule sm:grid-cols-2 lg:grid-cols-3">
+            {SECTIONS.map((s, i) => {
+              const Icon = NAV_ICONS[s.key];
+              return (
+                <li key={s.key} className="group flex gap-4 border-r border-b border-rule p-6 transition-colors hover:bg-ink-2">
+                  <span className="font-mono text-[11px] text-paper-ghost pt-1">{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Icon size={18} className="text-mark" />
+                      <h3 className="text-[16px] font-medium">{s.label}</h3>
+                    </div>
+                    <p className="mt-1.5 text-[14px] text-paper-dim">{s.blurb}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how" className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+        <Label>Procedure</Label>
+        <h2 className="mt-3 font-display text-[40px] leading-none tracking-[-0.015em] sm:text-[52px]">Three steps to ruining dinner.</h2>
+        <div className="mt-12 grid gap-10 md:grid-cols-3">
+          {[
+            ["Export", "WhatsApp: chat → ⋯ → Export chat → Without media. Discord, Telegram, Instagram and Messenger exports work too. Or just paste."],
+            ["Upload", "Parsing and every statistic run in your browser. You pick who's on trial and fix anyone's name."],
+            ["Get exposed", "The AI reads sampled excerpts, never the whole raw file at once, and cites real message ids for every claim it makes."],
+          ].map(([t, b], i) => (
+            <div key={t} className="border-t border-rule-strong pt-5">
+              <span className="font-display text-[56px] leading-none text-paper-ghost italic">{i + 1}</span>
+              <h3 className="mt-3 text-[18px] font-medium">{t}</h3>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-paper-dim">{b}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Privacy */}
+      <section className="mx-auto max-w-6xl px-5 pb-24 sm:px-8">
+        <div className="grid gap-8 border border-rule p-8 md:grid-cols-[1fr_2fr] md:p-12">
+          <div>
+            <IconShield size={28} className="text-mark" />
+            <h2 className="mt-4 font-display text-[34px] leading-tight">The fine print, but readable.</h2>
+          </div>
+          <ul className="grid gap-5 text-[15px] text-paper-dim sm:grid-cols-2">
+            <li>
+              <b className="text-paper">Local by default.</b> Raw chats are stored in this browser&apos;s IndexedDB. We run no database of your messages.
+            </li>
+            <li>
+              <b className="text-paper">Minimal excerpts.</b> Only the snippets needed for AI interpretation are sent to the model, with phone numbers and emails redacted first.
+            </li>
+            <li>
+              <b className="text-paper">Delete means delete.</b> <IconTrash size={14} className="inline -mt-0.5" /> One button wipes every case from this device.
+            </li>
+            <li>
+              <b className="text-paper">Get consent.</b> Only upload conversations you&apos;re part of and have permission to analyze.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-paper-faint sm:px-8">
+          <Logo />
+          <span>Entertainment, not psychology. Nobody is diagnosed here.</span>
+          <Link href="/design" className="hover:text-paper-dim">
+            Design system
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

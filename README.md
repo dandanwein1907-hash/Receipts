@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Receipts — group chat intelligence
 
-## Getting Started
+Upload a group chat export → stats, personality files, 18 rankings, a social graph, iconic moments, roasts, a courtroom, a quote museum, Wrapped, and an AI investigator. Every AI claim cites real messages by id; nothing is quoted that isn't in the chat.
 
-First, run the development server:
+**Supports:** WhatsApp (.txt / .zip), Telegram (result.json), Discord (DiscordChatExporter JSON/CSV), Instagram & Messenger (data-download JSON, multi-part), generic CSV/JSON, or pasted text.
 
+## Run locally
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # add ANTHROPIC_API_KEY for live AI
+npm run dev                  # http://localhost:3000
 ```
+Without a key: import + all statistics work fully, the investigator runs in keyword-search mode, and **Open the sample case** shows a fictional, clearly-labeled demo with a hand-written sample analysis.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Env vars
+| Var | Required | Notes |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | for AI | server-side only, never sent to the browser |
+| `RECEIPTS_MODEL` | no | defaults to `claude-opus-5-5` |
+| `RECEIPTS_RATE_LIMIT` | no | AI requests per IP per 10 min (default 60) |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy (Vercel)
+1. Import this repo at vercel.com/new (framework auto-detected).
+2. Add `ANTHROPIC_API_KEY` under Project → Settings → Environment Variables.
+3. Deploy. AI routes set `maxDuration` 300s for long synthesis calls (needs a plan that allows it; Hobby caps lower — big chats may time out there).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Any Node 20+ host works: `npm run build && npm start`.
 
-## Learn More
+## Scripts
+- `npm run dev` / `build` / `start`
+- `npm test` — vitest (parsers, stats incl. 200k-message run, merge validation, retrieval, mocked pipeline, demo evidence integrity, redaction)
+- `npm run lint`, `npm run typecheck`
 
-To learn more about Next.js, take a look at the following resources:
+CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and build on every push/PR.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Privacy
+Chats are parsed and stored **in your browser only** (IndexedDB). The server stores nothing; AI calls send only redacted excerpts. Delete a case from the sidebar, or everything at `/privacy`. Only upload chats you're in and have permission to analyze.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See `ARCHITECTURE.md` and `DEVELOPMENT_PROGRESS.md`.
