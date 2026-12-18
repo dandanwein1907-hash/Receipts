@@ -3,6 +3,9 @@
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/inter-tight/wght.css";
 @import "@fontsource-variable/jetbrains-mono/wght.css";
+/* Hebrew glyphs (only downloaded when Hebrew text appears, via unicode-range) */
+@import "@fontsource-variable/heebo/wght.css";
+@import "@fontsource-variable/frank-ruhl-libre/wght.css";
 
 /* ───────────────────────────────────────────────────────────
    RECEIPTS — design tokens
@@ -56,8 +59,8 @@
   --color-cool: var(--cool);
   --color-calm: var(--calm);
 
-  --font-sans: "Inter Tight Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-sans: "Inter Tight Variable", "Heebo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Instrument Serif", "Frank Ruhl Libre Variable", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
   --radius-sm: var(--radius);
@@ -226,4 +229,10 @@ body {
 .cellgrid > * {
   border-right: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
+}
+
+/* Mixed-language chats: each paragraph picks its own direction from its first letter,
+   so Hebrew/Arabic messages read right-to-left next to English ones. */
+p, li, blockquote, h1, h2, h3, h4, dd, td, th, figcaption {
+  unicode-bidi: plaintext;
 }

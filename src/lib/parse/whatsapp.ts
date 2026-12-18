@@ -34,7 +34,7 @@ export function parseWhatsApp(text: string): ParsedChat {
   let orphan = 0;
 
   lines.forEach((raw, i) => {
-    const line = raw.replace(/^\u200e/, "");
+    const line = raw.replace(/^[\u200e\u200f]+/, "");
     const h = line.match(HEADER);
     if (h) {
       heads.push(h);
@@ -76,11 +76,11 @@ export function parseWhatsApp(text: string): ParsedChat {
     }
     let msg = content.slice(sep + 2);
     let edited = false;
-    if (/<this message was edited>\s*$/i.test(msg)) {
+    if (/<(this message was edited|ההודעה נערכה)>\s*$/i.test(msg)) {
       edited = true;
-      msg = msg.replace(/\s*<this message was edited>\s*$/i, "");
+      msg = msg.replace(/\s*<(this message was edited|ההודעה נערכה)>\s*$/i, "");
     }
-    rows.push({ sender, text: msg.replace(/\u200e/g, ""), ts, edited });
+    rows.push({ sender: sender.replace(/[\u200e\u200f\u202a-\u202e]/g, "").trim(), text: msg.replace(/[\u200e\u200f]/g, ""), ts, edited });
   }
   if (badDates) warnings.push({ code: "BAD_DATES", message: `${badDates} message(s) had unreadable dates.` });
   warnings.push({ code: "DATE_ORDER", message: `Dates read as ${order === "DMY" ? "day/month" : order === "MDY" ? "month/day" : "year-month-day"}.` });

@@ -1,4 +1,5 @@
 "use client";
+import { t, tf } from "@/lib/i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,13 +19,15 @@ const PLATFORM_NAME: Record<string, string> = {
   telegram: "Telegram",
   instagram: "Instagram",
   messenger: "Messenger",
+  tiktok: "TikTok",
   csv: "CSV",
   json: "JSON",
   paste: "Pasted text",
   unknown: "Unknown",
 };
 
-type Stage = { kind: "intake" } | { kind: "parsing"; label: string } | { kind: "review"; chat: ParsedChat; fileName?: string; bytes?: number } | { kind: "saving"; label: string };
+type Choice = { id: string; label: string; count: number };
+type Stage = { kind: "intake" } | { kind: "pick"; choices: Choice[]; files?: File[]; text?: string } | { kind: "parsing"; label: string } | { kind: "review"; chat: ParsedChat; fileName?: string; bytes?: number } | { kind: "saving"; label: string };
 
 export function Intake() {
   const router = useRouter();
@@ -41,17 +44,19 @@ export function Intake() {
     async (files: File[]) => {
       if (!files.length) return;
       if (!consent) {
-        setError("Tick the consent box first — only upload chats you're in and allowed to analyze.");
+        setError(t("Tick the consent box first — only upload chats you're in and allowed to analyze."));
         return;
       }
       setError(null);
       const bytes = files.reduce((a, f) => a + f.size, 0);
-      setStage({ kind: "parsing", label: `Reading ${files.length > 1 ? `${files.length} files` : files[0].name} (${fmtBytes(bytes)})…` });
+      setStage({ kind: "parsing", label: tf("Reading {what} ({size})…", { what: files.length > 1 ? tf("{n} files", { n: files.length }) : files[0].name, size: fmtBytes(bytes) }) });
       try {
         const chat = await parseFilesAsync(files);
         setStage({ kind: "review", chat, fileName: files.map((f) => f.name).join(", "), bytes });
       } catch (e) {
-        setError((e as Error).message);
+        const err = e as Error & { code?: string; choices?: Choice[] };
+        if (err.code === "PICK_CHAT" && err.choices) return setStage({ kind: "pick", choices: err.choices, files });
+        setError(err.message);
         setStage({ kind: "intake" });
       }
     },
@@ -59,12 +64,25 @@ export function Intake() {
   );
 
   const handlePaste = async () => {
-    if (!consent) return setError("Tick the consent box first.");
+    if (!consent) return setError(t("Tick the consent box first."));
     setError(null);
-    setStage({ kind: "parsing", label: "Reading pasted text…" });
+    setStage({ kind: "parsing", label: t("Reading pasted text…") });
     try {
       const chat = await parseTextAsync(paste);
       setStage({ kind: "review", chat });
+    } catch (e) {
+      const err = e as Error & { code?: string; choices?: Choice[] };
+      if (err.code === "PICK_CHAT" && err.choices) return setStage({ kind: "pick", choices: err.choices, text: paste });
+      setError(err.message);
+      setStage({ kind: "intake" });
+    }
+  };
+
+  const pickChat = async (st: Extract<Stage, { kind: "pick" }>, ch: Choice) => {
+    setStage({ kind: "parsing", label: tf("Reading your chat with {name}…", { name: ch.label }) });
+    try {
+      const chat = st.files ? await parseFilesAsync(st.files, { pick: ch.id }) : await parseTextAsync(st.text ?? "", { pick: ch.id });
+      setStage({ kind: "review", chat, fileName: st.files?.map((f) => f.name).join(", "), bytes: st.files?.reduce((a, f) => a + f.size, 0) });
     } catch (e) {
       setError((e as Error).message);
       setStage({ kind: "intake" });
@@ -72,7 +90,7 @@ export function Intake() {
   };
 
   const openDemo = async () => {
-    setStage({ kind: "saving", label: "Unsealing the sample case…" });
+    setStage({ kind: "saving", label: t("Unsealing the sample case…") });
     try {
       const c = await loadDemoCase();
       await save(c);
@@ -86,6 +104,26 @@ export function Intake() {
 
   if (stage.kind === "parsing" || stage.kind === "saving") return <Working label={stage.label} />;
 
+  if (stage.kind === "pick")
+    return (
+      <div className="max-w-2xl">
+        <Label>{t("Several chats found")}</Label>
+        <p className="mt-2 font-display text-3xl">{t("Which chat is the case about?")}</p>
+        <ul className="mt-6 divide-y divide-rule border-y border-rule">
+          {stage.choices.map((ch) => (
+            <li key={ch.id}>
+              <button onClick={() => pickChat(stage, ch)} className="flex w-full items-center justify-between gap-4 py-3 text-start hover:text-mark">
+                <span dir="auto" className="truncate text-[15px]">{ch.label}</span>
+                <span className="shrink-0 font-mono text-[12px] text-paper-faint">{fmtInt(ch.count)} {t("msgs")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button onClick={() => setStage({ kind: "intake" })} className="mt-4 text-[13px] text-paper-faint hover:text-paper">
+          {t("← Start over")}</button>
+      </div>
+    );
+
   if (stage.kind === "review")
     return (
       <Review
@@ -93,7 +131,7 @@ export function Intake() {
         fileName={stage.fileName}
         onCancel={() => setStage({ kind: "intake" })}
         onConfirm={async (chat, title) => {
-          setStage({ kind: "saving", label: `Counting ${fmtInt(chat.messages.length)} messages…` });
+          setStage({ kind: "saving", label: tf("Counting {n} messages…", { n: fmtInt(chat.messages.length) }) });
           try {
             const stats = await statsAsync(chat);
             const now = Date.now();
@@ -133,7 +171,7 @@ export function Intake() {
               className={cn("flex items-center gap-2 px-3 py-2 text-[13px] border-b-2", mode === m ? "border-mark text-paper" : "border-transparent text-paper-faint hover:text-paper-dim")}
             >
               {m === "file" ? <IconFile size={15} /> : <IconPaste size={15} />}
-              {m === "file" ? "Upload export" : "Paste text"}
+              {m === "file" ? t("Upload export") : t("Paste text")}
             </button>
           ))}
         </div>
@@ -160,8 +198,8 @@ export function Intake() {
             )}
           >
             <IconUpload size={32} className={drag ? "text-mark" : "text-paper-faint"} />
-            <p className="font-display text-3xl">{drag ? "Let go. We've got it." : "Drop the chat here"}</p>
-            <p className="max-w-sm text-[14px] text-paper-dim">.txt · .json · .csv · .zip — or click to choose. Multiple Instagram/Messenger parts are merged.</p>
+            <p className="font-display text-3xl">{drag ? t("Let go. We've got it.") : t("Drop the chat here")}</p>
+            <p className="max-w-sm text-[14px] text-paper-dim">{t(".txt · .json · .csv · .zip — or click to choose. Multiple Instagram/Messenger parts are merged; TikTok exports let you pick a chat.")}</p>
             <input
               ref={inputRef}
               type="file"
@@ -176,13 +214,13 @@ export function Intake() {
             <textarea
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
-              placeholder={"12/31/23, 9:41 PM - Maya: ok but hear me out\n12/31/23, 9:50 PM - Theo: k\n\n…or just\nMaya: ok but hear me out\nTheo: k"}
+              placeholder={t("12/31/23, 9:41 PM - Maya: ok but hear me out\n12/31/23, 9:50 PM - Theo: k\n\n…or just\nMaya: ok but hear me out\nTheo: k")}
               className="min-h-72 w-full resize-y border border-rule-strong bg-ink-1 p-4 font-mono text-[13px] leading-relaxed text-paper placeholder:text-paper-ghost focus:border-paper-faint focus:outline-none"
             />
             <div className="flex justify-between gap-3">
-              <span className="text-[12px] text-paper-faint">{fmtInt(paste.split("\n").filter(Boolean).length)} lines</span>
+              <span className="text-[12px] text-paper-faint">{fmtInt(paste.split("\n").filter(Boolean).length)} {t("lines")}</span>
               <Button onClick={handlePaste} disabled={!paste.trim()}>
-                Parse it <IconArrowRight size={16} />
+                {t("Parse it")}{" "}<IconArrowRight size={16} />
               </Button>
             </div>
           </div>
@@ -190,33 +228,33 @@ export function Intake() {
 
         <label className="mt-5 flex cursor-pointer items-start gap-3 text-[14px] text-paper-dim">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 size-4 accent-[var(--mark)]" />
-          <span>I&apos;m in this chat and have permission to analyze it. I won&apos;t use the results to harass anyone.</span>
+          <span>{t("I'm in this chat and have permission to analyze it. I won't use the results to harass anyone.")}</span>
         </label>
 
         {error && (
-          <p role="alert" className="mt-4 flex gap-2 border-l-2 border-heat pl-3 text-[14px] text-heat">
+          <p role="alert" className="mt-4 flex gap-2 border-s-2 border-heat ps-3 text-[14px] text-heat">
             <IconWarning size={16} className="mt-0.5 shrink-0" /> {error}
           </p>
         )}
 
         <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-rule pt-6">
           <Button variant="outline" onClick={openDemo}>
-            Open the sample case
-          </Button>
-          <span className="text-[13px] text-paper-faint">Fictional friend group, clearly labeled as demo data.</span>
+            {t("Open the sample case")}</Button>
+          <span className="text-[13px] text-paper-faint">{t("Fictional friend group, clearly labeled as demo data.")}</span>
         </div>
       </div>
 
-      <aside className="border-t border-rule pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-        <Label>How to export</Label>
+      <aside className="border-t border-rule pt-4 lg:border-t-0 lg:border-s lg:pt-0 lg:ps-6">
+        <Label>{t("How to export")}</Label>
         <dl className="mt-4 divide-y divide-rule text-[13px]">
           {[
-            ["WhatsApp", "Open chat → ⋯ / name → Export chat → Without media. Upload the .zip or .txt."],
-            ["Telegram", "Desktop app → chat ⋮ → Export chat history → JSON. Upload result.json."],
-            ["Discord", "DiscordChatExporter → JSON or CSV. Upload the file."],
-            ["Instagram", "Settings → Your activity → Download your information → JSON. Upload every message_N.json from the thread."],
-            ["Messenger", "Facebook → Download your information → Messages → JSON. Same as Instagram."],
-            ["Anything else", "CSV with sender / message / timestamp columns, a JSON array, or paste “Name: message” lines."],
+            ["WhatsApp", t("Open chat → ⋯ / name → Export chat → Without media. Upload the .zip or .txt.")],
+            [t("Telegram"), t("Desktop app → chat ⋮ → Export chat history → JSON. Upload result.json.")],
+            [t("Discord"), t("DiscordChatExporter → JSON or CSV. Upload the file.")],
+            [t("Instagram"), t("Settings → Your activity → Download your information → JSON. Upload every message_N.json from the thread.")],
+            [t("Messenger"), t("Facebook → Download your information → Messages → JSON. Same as Instagram.")],
+            ["TikTok", t("Profile → ☰ → Settings → Account → Download your data → JSON, Direct messages ticked. Upload the .zip or user_data json. Pick the chat.")],
+            [t("Anything else"), t("CSV with sender / message / timestamp columns, a JSON array, or paste “Name: message” lines.")],
           ].map(([n, d]) => (
             <div key={n} className="py-3">
               <dt className="font-medium text-paper">{n}</dt>
@@ -226,8 +264,7 @@ export function Intake() {
         </dl>
         <p className="mt-6 flex gap-2 text-[13px] text-paper-faint">
           <IconLock size={14} className="mt-0.5 shrink-0" />
-          Parsing runs in your browser. The file is never uploaded.
-        </p>
+          {t("Parsing runs in your browser. The file is never uploaded.")}</p>
       </aside>
     </div>
   );
@@ -268,7 +305,7 @@ function Review({
   );
   const people = [...chat.participants].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   const humans = people.filter((p) => !edits[p.id].isSystem && !edits[p.id].mergeInto);
-  const [title, setTitle] = useState(chat.title || `${humans.slice(0, 3).map((p) => edits[p.id].displayName.split(" ")[0]).join(", ")}${humans.length > 3 ? " & co." : ""}`);
+  const [title, setTitle] = useState(chat.title || `${humans.slice(0, 3).map((p) => edits[p.id].displayName.split(" ")[0]).join(", ")}${humans.length > 3 ? t(" & co.") : ""}`);
   const nameOf = (id: string) => edits[id]?.displayName ?? id;
   const preview = chat.messages.length > 40 ? [...chat.messages.slice(0, 25), null, ...chat.messages.slice(-10)] : chat.messages;
   const caps = chat.capabilities;
@@ -278,22 +315,21 @@ function Review({
     <div className="mt-10 rise">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-6">
         <div>
-          <Label>Evidence received{fileName ? ` · ${fileName}` : ""}</Label>
+          <Label>{t("Evidence received")}{fileName ? ` · ${fileName}` : ""}</Label>
           <div className="mt-2 font-display text-4xl">
-            {fmtInt(chat.messages.length)} messages · {humans.length} people
-          </div>
+            {fmtInt(chat.messages.length)} {t("messages ·")}{" "}{humans.length} {t("people")}</div>
           <div className="mt-1 text-[14px] text-paper-dim">
-            {PLATFORM_NAME[chat.platform]} {chat.range ? `· ${fmtDate(chat.range.start)} → ${fmtDate(chat.range.end)}` : "· no dates"}
+            {PLATFORM_NAME[chat.platform]} {chat.range ? `· ${fmtDate(chat.range.start)} → ${fmtDate(chat.range.end)}` : `· ${t("no dates")}`}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["Timestamps", caps.timestamps],
-              ["Replies", caps.explicitReplies],
-              ["Reactions", caps.reactions],
-              ["Mentions", caps.mentions],
-              ["Media placeholders", caps.mediaPlaceholders],
+              [t("Timestamps"), caps.timestamps],
+              [t("Replies"), caps.explicitReplies],
+              [t("Reactions"), caps.reactions],
+              [t("Mentions"), caps.mentions],
+              [t("Media placeholders"), caps.mediaPlaceholders],
             ] as const
           ).map(([n, ok]) => (
             <span key={n} className={cn("border px-2 py-1 font-mono text-[10.5px] uppercase tracking-wider", ok ? "border-cool/50 text-cool" : "border-rule text-paper-ghost line-through")}>
@@ -315,8 +351,8 @@ function Review({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.3fr_1fr]">
         <section>
-          <Label>Who&apos;s who</Label>
-          <p className="mt-1 text-[13px] text-paper-faint">Rename people, merge duplicates (name changes, numbers), or leave someone out of profiles and roasts.</p>
+          <Label>{t("Who's who")}</Label>
+          <p className="mt-1 text-[13px] text-paper-faint">{t("Rename people, merge duplicates (name changes, numbers), or leave someone out of profiles and roasts.")}</p>
           <div className="mt-4 divide-y divide-rule border-y border-rule">
             {people.map((p) => {
               const e = edits[p.id];
@@ -325,40 +361,38 @@ function Review({
                   <Avatar name={e.displayName} colorIndex={p.colorIndex} size={32} />
                   <div className="min-w-0">
                     <input
-                      aria-label={`Name for ${p.displayName}`}
+                      aria-label={tf("Name for {name}", { name: p.displayName })}
                       value={e.displayName}
                       onChange={(ev) => set(p.id, { displayName: ev.target.value })}
                       disabled={Boolean(e.mergeInto)}
                       className="w-full bg-transparent text-[15px] font-medium focus:outline-none"
                     />
                     <div className="font-mono text-[11px] text-paper-faint">
-                      {fmtInt(counts.get(p.id) ?? 0)} msgs{p.aliases[0] !== e.displayName ? ` · was “${p.aliases[0]}”` : ""}
+                      {fmtInt(counts.get(p.id) ?? 0)} {t("msgs")}{p.aliases[0] !== e.displayName ? ` · was “${p.aliases[0]}”` : ""}
                     </div>
                   </div>
                   <div className="col-span-2 flex flex-wrap items-center gap-3 text-[12px] sm:col-span-1">
                     <select
-                      aria-label="Merge into"
+                      aria-label={t("Merge into")}
                       value={e.mergeInto ?? ""}
                       onChange={(ev) => set(p.id, { mergeInto: ev.target.value || undefined })}
                       className="border border-rule-strong bg-ink-1 px-2 py-1 text-paper-dim"
                     >
-                      <option value="">Not merged</option>
+                      <option value="">{t("Not merged")}</option>
                       {people
                         .filter((x) => x.id !== p.id && !edits[x.id].mergeInto)
                         .map((x) => (
                           <option key={x.id} value={x.id}>
-                            Same as {nameOf(x.id)}
+                            {t("Same as")}{" "}{nameOf(x.id)}
                           </option>
                         ))}
                     </select>
                     <label className="flex items-center gap-1.5 text-paper-dim">
                       <input type="checkbox" checked={e.included && !e.isSystem} disabled={e.isSystem || Boolean(e.mergeInto)} onChange={(ev) => set(p.id, { included: ev.target.checked })} className="accent-[var(--mark)]" />
-                      Analyze
-                    </label>
+                      {t("Analyze")}</label>
                     <label className="flex items-center gap-1.5 text-paper-faint">
                       <input type="checkbox" checked={e.isSystem} onChange={(ev) => set(p.id, { isSystem: ev.target.checked, included: !ev.target.checked })} className="accent-[var(--heat)]" />
-                      Bot
-                    </label>
+                      {t("Bot")}</label>
                   </div>
                 </div>
               );
@@ -367,13 +401,12 @@ function Review({
         </section>
 
         <section>
-          <Label>Preview</Label>
+          <Label>{t("Preview")}</Label>
           <div className="mt-4 max-h-[460px] overflow-y-auto border border-rule bg-ink-1 p-4">
             {preview.map((m, i) =>
               m == null ? (
                 <div key={`gap${i}`} className="py-2 text-center font-mono text-[11px] text-paper-ghost">
-                  · · · {fmtInt(chat.messages.length - 35)} more · · ·
-                </div>
+                  · · · {fmtInt(chat.messages.length - 35)} {t("more · · ·")}</div>
               ) : (
                 <MessageLine key={m.id} author={nameOf(m.authorId)} colorIndex={chat.participants.find((p) => p.id === m.authorId)?.colorIndex ?? 0} time={m.ts ? `${fmtDate(m.ts, { month: "short", day: "numeric" })} ${fmtTime(m.ts)}` : undefined}>
                   {m.kind === "text" || m.kind === "link" ? m.text : <span className="font-mono text-[12px] text-paper-faint">[{m.kind}]</span>}
@@ -386,15 +419,14 @@ function Review({
 
       <div className="mt-10 flex flex-col gap-4 border-t border-rule pt-6 sm:flex-row sm:items-end">
         <label className="flex-1">
-          <Label>Case name</Label>
+          <Label>{t("Case name")}</Label>
           <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 block w-full border-b border-rule-strong bg-transparent py-2 font-display text-2xl focus:border-mark focus:outline-none" />
         </label>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onCancel}>
-            <IconClose size={16} /> Start over
-          </Button>
+            <IconClose size={16} /> {t("Start over")}</Button>
           <Button size="lg" disabled={humans.length < 1 || !title.trim()} onClick={() => onConfirm(applyMapping(chat, edits), title.trim())}>
-            Open the case <IconArrowRight size={18} />
+            {t("Open the case")}{" "}<IconArrowRight size={18} />
           </Button>
         </div>
       </div>

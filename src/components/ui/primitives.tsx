@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/util/cn";
 import { exhibitNo } from "@/lib/util/format";
 import { initials, personColor } from "@/lib/util/palette";
@@ -48,7 +49,7 @@ export function ExhibitTag({ n, className }: { n: number; className?: string }) 
       )}
     >
       <span className="size-1 rounded-full bg-mark" />
-      Exhibit {exhibitNo(n)}
+      {t("Exhibit")}{" "}{exhibitNo(n)}
     </span>
   );
 }
@@ -87,9 +88,9 @@ export function Stamp({
 /** Honest provenance badge — every AI claim wears one. */
 export function BasisBadge({ basis, className }: { basis: Basis; className?: string }) {
   const map = {
-    fact: { label: "Counted", dot: "bg-cool", title: "Computed directly from your messages." },
-    interpretation: { label: "AI read", dot: "bg-mark", title: "The AI's interpretation of real messages. Could be wrong." },
-    entertainment: { label: "For fun", dot: "bg-heat", title: "Entertainment only. Not a prediction or a measurement." },
+    fact: { label: t("Counted"), dot: "bg-cool", title: t("Computed directly from your messages.") },
+    interpretation: { label: t("AI read"), dot: "bg-mark", title: t("The AI's interpretation of real messages. Could be wrong.") },
+    entertainment: { label: t("For fun"), dot: "bg-heat", title: t("Entertainment only. Not a prediction or a measurement.") },
   }[basis];
   return (
     <span title={map.title} className={cn("inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-paper-faint", className)}>

@@ -4,7 +4,7 @@ import { errorResponse, readBody } from "@/lib/ai/guard";
 import { anthropic, toAiError, AiError } from "@/lib/ai/server";
 import { AI_MODEL, aiConfigured, aiProvider } from "@/lib/ai/config";
 import { geminiStream } from "@/lib/ai/gemini";
-import { ANSWER_INSTRUCTIONS, rosterBlock, SYSTEM } from "@/lib/ai/prompts";
+import { ANSWER_INSTRUCTIONS, rosterBlock, SYSTEM, langLine } from "@/lib/ai/prompts";
 
 export const maxDuration = 300;
 
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       const ac = new AbortController();
       const contents = [
         ...b.history.map((h) => ({ role: h.role === "assistant" ? ("model" as const) : ("user" as const), parts: [{ text: h.content }] })),
-        { role: "user" as const, parts: [{ text: context }, { text: `${ANSWER_INSTRUCTIONS}\n\nQUESTION: ${b.question}` }] },
+        { role: "user" as const, parts: [{ text: context }, { text: `${ANSWER_INSTRUCTIONS}${langLine(b.lang)}\n\nQUESTION: ${b.question}` }] },
       ];
       const body = new ReadableStream<Uint8Array>({
         async start(ctrl) {
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
         role: "user",
         content: [
           { type: "text", text: context },
-          { type: "text", text: `${ANSWER_INSTRUCTIONS}\n\nQUESTION: ${b.question}` },
+          { type: "text", text: `${ANSWER_INSTRUCTIONS}${langLine(b.lang)}\n\nQUESTION: ${b.question}` },
         ],
       },
     ];

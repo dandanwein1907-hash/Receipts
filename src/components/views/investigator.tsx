@@ -1,4 +1,5 @@
 "use client";
+import { getLang, t, tf } from "@/lib/i18n";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { useCaseData } from "@/components/case/use-case";
 import { useAiStatus } from "@/components/case/analyze-panel";
@@ -41,7 +42,7 @@ function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => v
                     #{id}
                   </button>
                 ) : (
-                  <span key={id} className="mx-0.5 font-mono text-[11px] text-paper-ghost line-through" title="Citation didn't match a real message — ignored">
+                  <span key={id} className="mx-0.5 font-mono text-[11px] text-paper-ghost line-through" title={t("Citation didn't match a real message — ignored")}>
                     #{id}
                   </span>
                 ),
@@ -57,7 +58,7 @@ function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => v
         const lines = b.split("\n");
         if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l)))
           return (
-            <ul key={i} className="flex flex-col gap-1.5 pl-1">
+            <ul key={i} className="flex flex-col gap-1.5 ps-1">
               {lines.map((l, j) => (
                 <li key={j} className="flex gap-2">
                   <span className="mt-2.5 size-1 shrink-0 bg-mark" />
@@ -101,8 +102,8 @@ export function InvestigatorView() {
       let wantsSamples = /investigat|everything about|full|profile|who is/i.test(question) && mentioned.length > 0;
 
       if (aiMode) {
-        setBusy("Planning the search…");
-        const res = await fetch("/api/ai/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roster: roster(c), question }) });
+        setBusy(t("Planning the search…"));
+        const res = await fetch("/api/ai/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roster: roster(c), question, lang: getLang() }) });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error ?? "Planning failed");
         const plan = PlanZ.parse(j);
@@ -111,7 +112,7 @@ export function InvestigatorView() {
         wantsSamples ||= plan.wantsSamples;
       }
 
-      setBusy("Searching the chat…");
+      setBusy(t("Searching the chat…"));
       const filter = people.length ? (id: number) => people.includes(c.chat.messages[id].authorId) : undefined;
       const hits = new Map<number, number>();
       for (const qq of queries) for (const h of search(ix, qq, 30, filter)) hits.set(h.id, Math.max(hits.get(h.id) ?? 0, h.score));
@@ -134,7 +135,7 @@ export function InvestigatorView() {
         });
         const inv: Investigation = {
           question,
-          answer: top.length ? `Search-only mode (no AI ${c.isDemo ? "on the sample case" : "configured on this server"}). Best keyword matches:\n\n${lines.join("\n")}` : "Not enough evidence — no messages matched those words. Try different ones.",
+          answer: top.length ? `${c.isDemo ? t("Search-only mode (no AI on the sample case). Best keyword matches:") : t("Search-only mode (no AI configured on this server). Best keyword matches:")}\n\n${lines.join("\n")}` : t("Not enough evidence — no messages matched those words. Try different ones."),
           excerptIds: top,
           mode: "search",
           at: Date.now(),
@@ -144,7 +145,7 @@ export function InvestigatorView() {
       }
       const excerptIds = withContext(c, ids, 2, 320);
 
-      setBusy("Interrogating the evidence…");
+      setBusy(t("Interrogating the evidence…"));
       const inv: Investigation = { question, answer: "", excerptIds, mode: "ai", at: Date.now() };
       setLive(inv);
       const res = await fetch("/api/ai/answer", {
@@ -154,6 +155,7 @@ export function InvestigatorView() {
           roster: roster(c),
           digest: statsDigest(c),
           question,
+          lang: getLang(),
           excerpts: renderIds(c, excerptIds),
           history: history.slice(-3).flatMap((h) => [
             { role: "user", content: h.question },
@@ -189,19 +191,19 @@ export function InvestigatorView() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <SectionHead no={9} kicker="The investigator" title={<>Ask anything. <em className="italic text-mark">Get receipts.</em></>} aside="Answers come from searching your actual messages. Every claim cites them; citations that don't match a real message are struck out and ignored." />
+      <SectionHead no={9} kicker={t("The investigator")} title={<>{t("Ask anything.")}{" "}<em className="italic text-mark">{t("Get receipts.")}</em></>} aside={t("Answers come from searching your actual messages. Every claim cites them; citations that don't match a real message are struck out and ignored.")} />
       {ai && !aiMode && (
-        <p className="mt-4 border-l-2 border-heat pl-3 text-[13.5px] text-paper-dim">{c.isDemo ? "Sample case: the investigator runs in search-only mode (keyword retrieval, no AI) so nothing here is generated." : "AI isn't configured on this server, so the investigator runs in search-only mode."}</p>
+        <p className="mt-4 border-s-2 border-heat ps-3 text-[13.5px] text-paper-dim">{c.isDemo ? t("Sample case: the investigator runs in search-only mode (keyword retrieval, no AI) so nothing here is generated.") : t("AI isn't configured on this server, so the investigator runs in search-only mode.")}</p>
       )}
 
-      {aiMode && ai?.dataNotice && <p className="mt-4 border-l-2 border-heat pl-3 text-[13px] text-paper-dim">{ai.dataNotice}</p>}
+      {aiMode && ai?.dataNotice && <p className="mt-4 border-s-2 border-heat ps-3 text-[13px] text-paper-dim">{ai.dataNotice}</p>}
       <div className="mt-10 flex flex-col gap-12">
         {items.length === 0 && (
           <div>
-            <Label>Try one of these</Label>
+            <Label>{t("Try one of these")}</Label>
             <div className="mt-3 flex flex-wrap gap-2">
-              {[...SUGGESTIONS, ...humans.slice(0, 2).map((h) => `Give me a full investigation of ${h.displayName}.`)].map((s) => (
-                <button key={s} onClick={() => ask(s)} className="border border-rule-strong px-3 py-2 text-left text-[13.5px] text-paper-dim hover:border-mark hover:text-paper">
+              {[...SUGGESTIONS.map(t), ...humans.slice(0, 2).map((h) => tf("Give me a full investigation of {name}.", { name: h.displayName }))].map((s) => (
+                <button key={s} onClick={() => ask(s)} className="border border-rule-strong px-3 py-2 text-start text-[13.5px] text-paper-dim hover:border-mark hover:text-paper">
                   {s}
                 </button>
               ))}
@@ -213,16 +215,16 @@ export function InvestigatorView() {
           return (
             <div key={it.at + i} className="flex flex-col gap-4">
               <p className="self-end bg-ink-2 px-4 py-2.5 text-[15px]">{it.question}</p>
-              <div className="border-l-2 border-mark pl-5">
+              <div className="border-s-2 border-mark ps-5">
                 <div className="mb-3 flex items-center gap-3">
                   <IconMagnifier size={16} className="text-mark" />
                   <BasisBadge basis={it.mode === "ai" ? "interpretation" : "fact"} />
-                  {it.mode === "search" && <Label>keyword search</Label>}
+                  {it.mode === "search" && <Label>{t("keyword search")}</Label>}
                 </div>
                 {it.answer ? <Rich text={it.answer} onCite={setFocus} valid={valid} /> : <p className="text-paper-faint">{busy}</p>}
                 {cited.length > 0 && (
                   <details className="mt-5 group">
-                    <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-wider text-paper-faint hover:text-mark">Receipts ({[...new Set(cited)].length})</summary>
+                    <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-wider text-paper-faint hover:text-mark">{t("Receipts (")}{[...new Set(cited)].length})</summary>
                     <div className="mt-3 border border-rule bg-ink-1 p-4">
                       <Transcript ids={cited} highlight={focus != null ? [focus] : []} />
                     </div>
@@ -240,11 +242,9 @@ export function InvestigatorView() {
         <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl border border-rule-strong bg-ink-1 p-4 shadow-2xl sm:bottom-6" role="dialog" aria-label={`Message #${focus}`}>
           <div className="mb-2 flex items-center justify-between">
             <span className="flex items-center gap-2 text-[13px]">
-              <Avatar name={name(msg(focus)!.authorId)} colorIndex={color(msg(focus)!.authorId)} size={18} /> Message #{focus} in context
-            </span>
+              <Avatar name={name(msg(focus)!.authorId)} colorIndex={color(msg(focus)!.authorId)} size={18} /> {t("Message #")}{focus} {t("in context")}</span>
             <button onClick={() => setFocus(null)} className="font-mono text-[11px] uppercase text-paper-faint hover:text-paper">
-              Close
-            </button>
+              {t("Close")}</button>
           </div>
           <div className="max-h-72 overflow-y-auto">
             <Transcript ids={Array.from({ length: 7 }, (_, k) => focus - 3 + k)} highlight={[focus]} />
@@ -253,7 +253,7 @@ export function InvestigatorView() {
       )}
 
       {error && (
-        <p role="alert" className="mt-6 border-l-2 border-heat pl-3 text-[14px] text-heat">
+        <p role="alert" className="mt-6 border-s-2 border-heat ps-3 text-[14px] text-heat">
           {error}
         </p>
       )}
@@ -265,15 +265,15 @@ export function InvestigatorView() {
         }}
         className={cn("sticky bottom-0 mt-10 flex gap-2 border-t border-rule bg-ink-0/95 py-4 backdrop-blur", focus != null && "invisible")}
       >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Who is the biggest hypocrite?" className="flex-1 border border-rule-strong bg-ink-1 px-4 py-3 text-[15px] placeholder:text-paper-ghost focus:border-mark focus:outline-none" aria-label="Ask the investigator" maxLength={600} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Who is the biggest hypocrite?")} className="flex-1 border border-rule-strong bg-ink-1 px-4 py-3 text-[15px] placeholder:text-paper-ghost focus:border-mark focus:outline-none" aria-label={t("Ask the investigator")} maxLength={600} />
         <Button type="submit" size="lg" disabled={!q.trim() || Boolean(busy)}>
           <IconArrowRight size={18} />
-          <span className="sr-only">Ask</span>
+          <span className="sr-only">{t("Ask")}</span>
         </Button>
         {history.length > 0 && (
-          <Button type="button" variant="ghost" size="lg" onClick={() => save({ ...c, investigations: [] })} title="Clear investigation history">
+          <Button type="button" variant="ghost" size="lg" onClick={() => save({ ...c, investigations: [] })} title={t("Clear investigation history")}>
             <IconTrash size={16} />
-            <span className="sr-only">Clear history</span>
+            <span className="sr-only">{t("Clear history")}</span>
           </Button>
         )}
       </form>

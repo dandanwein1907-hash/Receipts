@@ -4,7 +4,7 @@
  * freeze the page. Falls back to the main thread if workers are unavailable.
  */
 import type { ChatStats, ParsedChat } from "@/lib/types";
-import type { InputFile } from "./index";
+import type { InputFile, ParseOptions } from "./index";
 import type { WorkerRequest, WorkerResponse } from "./worker";
 
 type Req = WorkerRequest extends infer R ? (R extends { id: number } ? Omit<R, "id"> : never) : never;
@@ -22,7 +22,7 @@ function getWorker(): Worker | null {
       if (!p) return;
       pending.delete(e.data.id);
       if (e.data.ok) p.resolve(e.data.result);
-      else p.reject(Object.assign(new Error(e.data.error), { code: e.data.code }));
+      else p.reject(Object.assign(new Error(e.data.error), { code: e.data.code, choices: e.data.choices }));
     };
     worker.onerror = (e) => {
       for (const p of pending.values()) p.reject(new Error(e.message || "Worker crashed"));
@@ -40,8 +40,8 @@ async function run<T>(req: Req): Promise<T> {
   if (!w) {
     const mod = await import("./index");
     const { computeStats } = await import("@/lib/stats/compute");
-    if (req.type === "parseFiles") return mod.parseFiles(req.files) as T;
-    if (req.type === "parseText") return mod.parseText(req.text) as T;
+    if (req.type === "parseFiles") return mod.parseFiles(req.files, req.opts) as T;
+    if (req.type === "parseText") return mod.parseText(req.text, req.opts) as T;
     return computeStats(req.chat) as T;
   }
   const id = ++seq;
@@ -51,9 +51,9 @@ async function run<T>(req: Req): Promise<T> {
   });
 }
 
-export async function parseFilesAsync(files: File[]): Promise<ParsedChat> {
+export async function parseFilesAsync(files: File[], opts?: ParseOptions): Promise<ParsedChat> {
   const input: InputFile[] = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
-  return run<ParsedChat>({ type: "parseFiles", files: input });
+  return run<ParsedChat>({ type: "parseFiles", files: input, opts });
 }
-export const parseTextAsync = (text: string) => run<ParsedChat>({ type: "parseText", text });
+export const parseTextAsync = (text: string, opts?: ParseOptions) => run<ParsedChat>({ type: "parseText", text, opts });
 export const statsAsync = (chat: ParsedChat) => run<ChatStats>({ type: "stats", chat });

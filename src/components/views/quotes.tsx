@@ -1,4 +1,5 @@
 "use client";
+import { t, tf } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { useCaseData } from "@/components/case/use-case";
 import { Transcript } from "@/components/case/evidence";
@@ -30,7 +31,7 @@ export function QuotesView() {
     for (const x of analysis?.quotes ?? []) out.set(x.messageId, { ...x, source: "ai" });
     // deterministic additions: messages that made people laugh / react
     for (const h of stats?.hotMessages.slice(0, 60) ?? [])
-      if (!out.has(h.id)) out.set(h.id, { messageId: h.id, category: h.laughs ? "Got laughs" : "Got reactions", context: [h.laughs ? `${h.laughs} laugh${h.laughs > 1 ? "s" : ""} after` : "", h.reactions ? `${h.reactions} reaction${h.reactions > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "), comedyScore: null, source: "counted", laughs: h.laughs, reactions: h.reactions });
+      if (!out.has(h.id)) out.set(h.id, { messageId: h.id, category: h.laughs ? t("Got laughs") : t("Got reactions"), context: [h.laughs ? tf(h.laughs > 1 ? "{n} laughs after" : "{n} laugh after", { n: h.laughs }) : "", h.reactions ? tf(h.reactions > 1 ? "{n} reactions" : "{n} reaction", { n: h.reactions }) : ""].filter(Boolean).join(" · "), comedyScore: null, source: "counted", laughs: h.laughs, reactions: h.reactions });
     return [...out.values()].filter((e) => {
       const m = msg(e.messageId);
       return m && (m.kind === "text" || m.kind === "link") && humans.some((h) => h.id === m.authorId);
@@ -51,23 +52,23 @@ export function QuotesView() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <SectionHead no={6} kicker="The quote museum" title={<>Preserved for <em className="italic text-mark">future generations</em>.</>} aside="Every exhibit is a real message, looked up by id. Curated by the AI when it ran, plus anything that measurably made people laugh." />
+      <SectionHead no={6} kicker={t("The quote museum")} title={<>{t("Preserved for")}{" "}<em className="italic text-mark">{t("future generations")}</em>.</>} aside={t("Every exhibit is a real message, looked up by id. Curated by the AI when it ran, plus anything that measurably made people laugh.")} />
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="flex flex-1 items-center gap-2 border-b border-rule-strong py-2 focus-within:border-mark">
           <IconMagnifier size={18} className="text-paper-faint" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the collection…" className="w-full bg-transparent text-[15px] placeholder:text-paper-ghost focus:outline-none" aria-label="Search quotes" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search the collection…")} className="w-full bg-transparent text-[15px] placeholder:text-paper-ghost focus:outline-none" aria-label={t("Search quotes")} />
         </label>
-        <select value={who ?? ""} onChange={(e) => setWho(e.target.value || null)} className="border border-rule-strong bg-ink-1 px-3 py-2 text-[13px]" aria-label="Filter by author">
-          <option value="">All authors</option>
+        <select value={who ?? ""} onChange={(e) => setWho(e.target.value || null)} className="border border-rule-strong bg-ink-1 px-3 py-2 text-[13px]" aria-label={t("Filter by author")}>
+          <option value="">{t("All authors")}</option>
           {humans.map((h) => (
             <option key={h.id} value={h.id}>
               {h.displayName}
             </option>
           ))}
         </select>
-        <select value={cat ?? ""} onChange={(e) => setCat(e.target.value || null)} className="border border-rule-strong bg-ink-1 px-3 py-2 text-[13px]" aria-label="Filter by category">
-          <option value="">All wings</option>
+        <select value={cat ?? ""} onChange={(e) => setCat(e.target.value || null)} className="border border-rule-strong bg-ink-1 px-3 py-2 text-[13px]" aria-label={t("Filter by category")}>
+          <option value="">{t("All wings")}</option>
           {cats.map((c) => (
             <option key={c} value={c}>
               {c}
@@ -75,10 +76,10 @@ export function QuotesView() {
           ))}
         </select>
       </div>
-      <p className="mt-3 font-mono text-[11px] text-paper-faint">{shown.length} exhibits</p>
+      <p className="mt-3 font-mono text-[11px] text-paper-faint">{shown.length} {t("exhibits")}</p>
 
       {shown.length === 0 ? (
-        <p className="mt-16 text-center text-paper-dim">{exhibits.length ? "Nothing matches. The museum is judging your search." : "No exhibits yet — run the AI investigation, or this chat is just too wholesome."}</p>
+        <p className="mt-16 text-center text-paper-dim">{exhibits.length ? t("Nothing matches. The museum is judging your search.") : t("No exhibits yet — run the AI investigation, or this chat is just too wholesome.")}</p>
       ) : (
         <ul className="mt-6 columns-1 gap-6 sm:columns-2 lg:columns-3">
           {shown.map((e, i) => {
@@ -109,7 +110,7 @@ export function QuotesView() {
                       <BasisBadge basis="fact" />
                     )}
                     <button onClick={() => setOpen(isOpen ? null : e.messageId)} className="font-mono text-[10.5px] uppercase tracking-wider text-paper-faint hover:text-mark" aria-expanded={isOpen}>
-                      {isOpen ? "Hide context" : "Context"}
+                      {isOpen ? t("Hide context") : t("Context")}
                     </button>
                   </div>
                   {isOpen && (

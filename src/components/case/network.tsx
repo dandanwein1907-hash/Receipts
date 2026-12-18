@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 /**
  * Interactive social graph. Edges = observed reply/mention patterns only.
  * The UI says so: this is who talks to whom, not who likes whom.
@@ -89,7 +90,7 @@ export function NetworkGraph({
 
   return (
     <div ref={wrap} className="relative">
-      <svg width={width} height={height} role="img" aria-label="Who replies to whom" className="block">
+      <svg style={{ direction: "ltr" }} width={width} height={height} role="img" aria-label={t("Who replies to whom")} className="block">
         {ready &&
           links.map((l) => {
             const s = pos[l.a],
@@ -120,7 +121,7 @@ export function NetworkGraph({
                 tabIndex={0}
                 onFocus={() => setFocus(n.id)}
                 onBlur={() => setFocus(null)}
-                aria-label={`${n.name}, ${n.messages} messages`}
+                aria-label={`${n.name}, ${n.messages} ${t("messages")}`}
               >
                 <circle r={r + 2} fill="var(--ink-0)" />
                 <circle r={r} fill={personColor(n.colorIndex)} />
@@ -146,13 +147,13 @@ export function NetworkGraph({
               return (
                 <span key={other}>
                   {i ? ", " : ""}
-                  {nameOf(other)} <span className="font-mono text-[11px] text-paper-faint">({fmtInt(out)} out / {fmtInt(inn)} in)</span>
+                  {nameOf(other)} <span className="font-mono text-[11px] text-paper-faint">({fmtInt(out)} {t("out /")}{" "}{fmtInt(inn)} {t("in)")}</span>
                 </span>
               );
             })}
           </span>
         ) : (
-          "Hover or tap a person. Line thickness = replies + mentions between two people. Observed patterns, not friendship levels."
+          t("Hover or tap a person. Line thickness = replies + mentions between two people. Observed patterns, not friendship levels.")
         )}
       </div>
     </div>

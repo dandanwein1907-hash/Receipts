@@ -70,6 +70,8 @@ Legend: ✅ done & verified · 🟡 built, not verifiable here · ⬜ not starte
 
 **Free AI option** — Google Gemini via REST (`src/lib/ai/gemini.ts`): JSON mode + zod schema in prompt + one repair retry, SSE streaming for the investigator, friendly quota/safety errors. Selected automatically when only `GEMINI_API_KEY` is set. Free-tier data-use notice shown in the analyze panel, investigator and privacy page. Tested with a mocked Gemini server; not yet run against the real API.
 
+**TikTok + Hebrew** — TikTok DM export parser (JSON walks to "Chat History with X" threads; TXT Date/From/Content blocks) with a chat picker when the export holds several threads. Hebrew: WhatsApp Hebrew placeholders/RTL marks, Hebrew laughter/disagreement/apology/support signals and stopwords; full UI translation (`src/lib/i18n`, English source strings as keys, ~550 strings), RTL layout via logical CSS properties, Heebo + Frank Ruhl Libre fonts, per-paragraph bidi so mixed-language chats read correctly, AI output language passed to every AI call. Verified: Hebrew screenshots, real Gemini answer in Hebrew.
+
 **Known limits / next**
 - Live AI output quality unverified (see 🟡).
 - Rate limiter is in-memory per server instance (fine for one instance; use Redis/Upstash for multi-region).

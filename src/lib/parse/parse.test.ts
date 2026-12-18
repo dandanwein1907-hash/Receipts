@@ -147,3 +147,81 @@ describe("scale", () => {
     expect(performance.now() - t).toBeLessThan(5000);
   });
 });
+
+describe("hebrew whatsapp", () => {
+  it("parses a Hebrew export with RTL marks, Hebrew placeholders and laughter", async () => {
+    const { parseText } = await import("./index");
+    const { computeStats } = await import("@/lib/stats/compute");
+    const txt = [
+      "12.3.2024, 21:04 - ‏ההודעות והשיחות מוצפנות מקצה לקצה.",
+      "12.3.2024, 21:05 - דנה: מי בא בשבת?",
+      "12.3.2024, 21:06 - \u202a+972 50-123-4567\u202c: אני!",
+      "12.3.2024, 21:07 - יואב: <המדיה לא נכללה>",
+      "12.3.2024, 21:08 - דנה: חחחחח אתה תמיד אומר את זה",
+      "12.3.2024, 21:09 - יואב: ‏הודעה זו נמחקה",
+      "12.3.2024, 21:10 - יואב: לא נכון <ההודעה נערכה>",
+    ].join("\n");
+    const chat = parseText(txt);
+    const names = chat.participants.filter((p) => !p.isSystem).map((p) => p.displayName).sort();
+    expect(names).toEqual(["+972 50-123-4567", "דנה", "יואב"].sort());
+    const kinds = chat.messages.map((m) => m.kind);
+    expect(kinds).toContain("media");
+    expect(kinds).toContain("deleted");
+    const last = chat.messages.at(-1)!;
+    expect(last.text).toBe("לא נכון");
+    expect(last.edited).toBe(true);
+    const st = computeStats(chat);
+    const dana = st.people.find((p) => chat.participants.find((x) => x.id === p.participantId)?.displayName === "דנה")!;
+    expect(dana.signals.laughsGiven).toBe(1);
+  });
+});
+
+describe("tiktok", () => {
+  const json = {
+    Profile: { "Profile Info": { ProfileMap: { userName: "me_user" } } },
+    "Direct Message": {
+      "Direct Messages": {
+        ChatHistory: {
+          "Chat History with besty:": [
+            { Date: "2024-02-01 20:00:00", From: "me_user", Content: "did you see this" },
+            { Date: "2024-02-01 20:00:05", From: "me_user", Content: "https://www.tiktokv.com/share/video/123/" },
+            { Date: "2024-02-01 20:01:00", From: "besty", Content: "חחחח dead" },
+          ],
+          "Chat History with randomguy:": [{ Date: "2024-01-01 10:00:00", From: "randomguy", Content: "hey" }],
+        },
+      },
+    },
+  };
+  const file = (o: unknown, name = "user_data_tiktok.json") => ({ name, bytes: new TextEncoder().encode(JSON.stringify(o)) });
+
+  it("asks which chat when there are several, biggest first", async () => {
+    const { parseFiles, ParseError } = await import("./index");
+    try {
+      parseFiles([file(json)]);
+      throw new Error("should have asked");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ParseError);
+      const pe = e as InstanceType<typeof ParseError>;
+      expect(pe.code).toBe("PICK_CHAT");
+      expect(pe.choices?.map((c) => c.label)).toEqual(["besty", "randomguy"]);
+    }
+  });
+
+  it("parses the picked chat with timestamps and shared videos as links", async () => {
+    const { parseFiles } = await import("./index");
+    const chat = parseFiles([file(json)], { pick: "0" });
+    expect(chat.platform).toBe("tiktok");
+    expect(chat.title).toBe("TikTok · besty");
+    expect(chat.messages).toHaveLength(3);
+    expect(chat.messages[1].kind).toBe("link");
+    expect(chat.messages[0].ts).toBe(Date.UTC(2024, 1, 1, 20, 0, 0));
+  });
+
+  it("parses the TXT export", async () => {
+    const { parseText } = await import("./index");
+    const txt = "Chat History with besty:\nDate: 2024-02-01 20:00:00\nFrom: me_user\nContent: yo\n\nDate: 2024-02-01 20:02:00\nFrom: besty\nContent: hiii\nsecond line\n";
+    const chat = parseText(txt);
+    expect(chat.platform).toBe("tiktok");
+    expect(chat.messages.map((m) => m.text)).toEqual(["yo", "hiii\nsecond line"]);
+  });
+});

@@ -110,11 +110,12 @@ export const PlanZ = z.object({
 });
 
 /* ── request bodies (validated server-side) ── */
+const Lang = z.enum(["en", "he"]).optional();
 const Roster = z.array(z.object({ id: z.string().max(20), name: z.string().max(80) })).max(200);
-export const ExtractReqZ = z.object({ roster: Roster, digest: z.string().max(40_000), chunk: z.string().max(220_000), chunkIndex: z.number().int(), chunkCount: z.number().int() });
-export const SynthReqZ = z.object({ task: z.enum(["people", "rankings", "roasts"]), roster: Roster, digest: z.string().max(40_000), pack: z.string().max(260_000) });
-export const PlanReqZ = z.object({ roster: Roster, question: z.string().min(2).max(600) });
-export const AnswerReqZ = z.object({
+export const ExtractReqZ = z.object({ lang: Lang, roster: Roster, digest: z.string().max(40_000), chunk: z.string().max(220_000), chunkIndex: z.number().int(), chunkCount: z.number().int() });
+export const SynthReqZ = z.object({ lang: Lang, task: z.enum(["people", "rankings", "roasts"]), roster: Roster, digest: z.string().max(40_000), pack: z.string().max(260_000) });
+export const PlanReqZ = z.object({ lang: Lang, roster: Roster, question: z.string().min(2).max(600) });
+export const AnswerReqZ = z.object({ lang: Lang,
   roster: Roster,
   digest: z.string().max(40_000),
   question: z.string().min(2).max(600),

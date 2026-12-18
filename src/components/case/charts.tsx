@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 /**
  * Hand-built SVG/HTML charts. Rules (see dataviz method): one axis, thin
  * marks with rounded data-ends, recessive grid, hover tooltips on every mark,
@@ -36,16 +37,16 @@ export function ChartFrame({
           {note && <div className="mt-1 text-[12.5px] text-paper-faint">{note}</div>}
         </div>
         <button onClick={() => setAsTable((v) => !v)} className="shrink-0 font-mono text-[10.5px] uppercase tracking-wider text-paper-faint hover:text-mark" aria-pressed={asTable}>
-          {asTable ? "Chart" : "Table"}
+          {asTable ? t("Chart") : t("Table")}
         </button>
       </figcaption>
       {asTable ? (
         <div className="max-h-80 overflow-auto border-y border-rule">
-          <table className="w-full text-left text-[13px] tnum">
+          <table className="w-full text-start text-[13px] tnum">
             <thead className="sticky top-0 bg-ink-0">
               <tr>
                 {table.head.map((h) => (
-                  <th key={h} className="py-2 pr-4 font-mono text-[10.5px] font-normal uppercase tracking-wider text-paper-faint">
+                  <th key={h} className="py-2 pe-4 font-mono text-[10.5px] font-normal uppercase tracking-wider text-paper-faint">
                     {h}
                   </th>
                 ))}
@@ -55,7 +56,7 @@ export function ChartFrame({
               {table.rows.map((r, i) => (
                 <tr key={i} className="border-t border-rule">
                   {r.map((c, j) => (
-                    <td key={j} className="py-1.5 pr-4 text-paper-dim">
+                    <td key={j} className="py-1.5 pe-4 text-paper-dim">
                       {c}
                     </td>
                   ))}
@@ -65,7 +66,7 @@ export function ChartFrame({
           </table>
         </div>
       ) : (
-        children
+        <div dir="ltr">{children}</div>
       )}
     </figure>
   );
@@ -92,11 +93,11 @@ export function PersonBars({
           </span>
           <span className="relative h-3 bg-ink-2">
             <span
-              className="absolute inset-y-0 left-0 rounded-r-[4px] transition-[width,opacity] duration-700 group-hover:opacity-80"
+              className="absolute inset-y-0 start-0 rounded-e-[4px] transition-[width,opacity] duration-700 group-hover:opacity-80"
               style={{ width: `${(r.value / top) * 100}%`, background: personColor(r.colorIndex), transitionTimingFunction: "var(--ease-out)" }}
             />
           </span>
-          <span className="w-16 text-right font-mono text-[12px] text-paper-dim tnum">{format(r.value)}</span>
+          <span className="w-16 text-end font-mono text-[12px] text-paper-dim tnum">{format(r.value)}</span>
         </li>
       ))}
     </ul>
@@ -112,7 +113,7 @@ export function Heatmap({ matrix }: { matrix: number[][] }) {
       <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[2px]">
         {matrix.map((row, d) => (
           <div key={d} className="contents">
-            <span className="pr-1 text-right font-mono text-[10px] leading-[14px] text-paper-faint">{DAYS[d]}</span>
+            <span className="pe-1 text-end font-mono text-[10px] leading-[14px] text-paper-faint">{t(DAYS[d])}</span>
             {row.map((v, h) => (
               <span
                 key={h}
@@ -132,7 +133,7 @@ export function Heatmap({ matrix }: { matrix: number[][] }) {
         ))}
       </div>
       <div className="mt-2 h-5 font-mono text-[11px] text-paper-dim" aria-live="polite">
-        {hover ? `${DAYS[hover.d]} ${hourLabel(hover.h)}–${hourLabel((hover.h + 1) % 24)} · ${fmtInt(matrix[hover.d][hover.h])} messages` : "Hover a cell"}
+        {hover ? `${t(DAYS[hover.d])} ${hourLabel(hover.h)}–${hourLabel((hover.h + 1) % 24)} · ${fmtInt(matrix[hover.d][hover.h])} ${t("messages")}` : t("Hover a cell")}
       </div>
     </div>
   );
@@ -154,7 +155,7 @@ export function Timeline({ daily, height = 96 }: { daily: Record<string, number>
       for (let j = 0; j < size && i + j < spanDays; j++) {
         const d = new Date(start.getTime() + (i + j) * 864e5);
         const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        if (j === 0) label = (size === 7 ? "Week of " : "") + d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        if (j === 0) label = (size === 7 ? t("Week of ") : "") + d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
         v += daily[k] ?? 0;
       }
       out.push({ label, value: v });
@@ -162,7 +163,7 @@ export function Timeline({ daily, height = 96 }: { daily: Record<string, number>
     return out;
   }, [daily]);
   const [hover, setHover] = useState<number | null>(null);
-  if (!buckets.length) return <p className="text-[13px] text-paper-faint">No timestamps in this export.</p>;
+  if (!buckets.length) return <p className="text-[13px] text-paper-faint">{t("No timestamps in this export.")}</p>;
   const max = Math.max(1, ...buckets.map((b) => b.value));
   return (
     <div>
@@ -179,7 +180,7 @@ export function Timeline({ daily, height = 96 }: { daily: Record<string, number>
       <div className="mt-2 flex justify-between font-mono text-[11px] text-paper-faint">
         <span>{buckets[0].label}</span>
         <span className="text-paper-dim" aria-live="polite">
-          {hover != null ? `${buckets[hover].label} · ${fmtInt(buckets[hover].value)} msgs` : ""}
+          {hover != null ? `${buckets[hover].label} · ${fmtInt(buckets[hover].value)} ${t("msgs")}` : ""}
         </span>
         <span>{buckets[buckets.length - 1].label}</span>
       </div>
@@ -202,7 +203,7 @@ export function HourColumns({ hours }: { hours: number[] }) {
       </div>
       <div className="mt-2 flex justify-between font-mono text-[10px] text-paper-faint">
         <span>12a</span>
-        <span className="text-paper-dim">{hover != null ? `${hourLabel(hover)} · ${fmtInt(hours[hover])} msgs` : <><span className="text-heat">■</span> 12–5am</>}</span>
+        <span className="text-paper-dim">{hover != null ? `${hourLabel(hover)} · ${fmtInt(hours[hover])} ${t("msgs")}` : <><span className="text-heat">■</span> {t("12–5am")}</>}</span>
         <span>11p</span>
       </div>
     </div>

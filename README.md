@@ -2,7 +2,9 @@
 
 Upload a group chat export → stats, personality files, 18 rankings, a social graph, iconic moments, roasts, a courtroom, a quote museum, Wrapped, and an AI investigator. Every AI claim cites real messages by id; nothing is quoted that isn't in the chat.
 
-**Supports:** WhatsApp (.txt / .zip), Telegram (result.json), Discord (DiscordChatExporter JSON/CSV), Instagram & Messenger (data-download JSON, multi-part), generic CSV/JSON, or pasted text.
+**Supports:** WhatsApp (.txt / .zip, English & Hebrew exports), TikTok (data download JSON/TXT — pick the chat), Telegram (result.json), Discord (DiscordChatExporter JSON/CSV), Instagram & Messenger (data-download JSON, multi-part), generic CSV/JSON, or pasted text.
+
+**Languages:** English and Hebrew (עברית) — full RTL interface, Hebrew fonts, and the AI writes its analysis in the chosen language. Toggle in the header/sidebar.
 
 ## Run locally
 ```bash

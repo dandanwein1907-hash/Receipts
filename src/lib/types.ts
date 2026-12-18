@@ -18,6 +18,7 @@ export type Platform =
   | "telegram"
   | "instagram"
   | "messenger"
+  | "tiktok"
   | "csv"
   | "json"
   | "paste"

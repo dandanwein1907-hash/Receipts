@@ -65,3 +65,9 @@ export const ANSWER_INSTRUCTIONS = `You are the Investigator. Answer the user's 
 - Be funny and sharp, but if the excerpts don't support an answer, say "Not enough evidence" and explain what's missing. Never fill gaps with guesses.
 - Distinguish counted facts (from STATS) from your interpretation.
 - Keep it tight: short paragraphs or a short list. Markdown allowed: **bold**, lists. No headings bigger than ###.`;
+
+/** Output-language instruction appended to every task. */
+export function langLine(lang?: "en" | "he") {
+  if (lang !== "he") return "";
+  return "\n\nLANGUAGE: Write every human-readable text value (titles, headlines, explanations, notes, roasts, charges, verdict sentences, answers) in natural, funny, casual Israeli Hebrew — the way friends actually text. Keep JSON keys, ids, enum values and [#id] citations exactly as specified. Keep people's names as they appear in the roster.";
+}

@@ -19,6 +19,8 @@ export class ParseError extends Error {
   constructor(
     message: string,
     public code = "PARSE_FAILED",
+    /** for PICK_CHAT: the conversations the user can choose from */
+    public choices?: Array<{ id: string; label: string; count: number }>,
   ) {
     super(message);
   }
@@ -30,7 +32,14 @@ const strip = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\
 export function classify(text: string): MessageKind {
   const t = strip(text).toLowerCase();
   if (!t) return "media";
-  if (/^<?(media omitted|médias omis|medien ausgeschlossen|multimedia omitido)>?$/.test(t)) return "media";
+  if (/^<?(media omitted|médias omis|medien ausgeschlossen|multimedia omitido|המדיה לא נכללה|מדיה הושמטה)>?$/.test(t)) return "media";
+  // Hebrew iOS/Android placeholders
+  if (/^(האודיו הושמט|הודעה קולית הושמטה)$/.test(t)) return "voice";
+  if (/^(הסטיקר הושמט|מדבקה הושמטה)$/.test(t)) return "sticker";
+  if (/^(ה-?gif הושמט|gif הושמט)$/.test(t)) return "gif";
+  if (/^(התמונה הושמטה|הסרטון הושמט|המסמך הושמט|כרטיס איש הקשר הושמט|תמונה הושמטה|סרטון הושמט)$/.test(t)) return "media";
+  if (/^(הודעה זו נמחקה|ההודעה נמחקה|מחקת את ההודעה הזו|מחקת הודעה זו)\.?$/.test(t)) return "deleted";
+  if (/^סקר:/.test(t)) return "poll";
   if (/^(image|video|gif|sticker|document|audio|contact card) omitted$/.test(t)) {
     if (t.startsWith("audio")) return "voice";
     if (t.startsWith("sticker")) return "sticker";

@@ -7,6 +7,7 @@
  *   4. merge + sanitize locally
  */
 import type { CaseAnalysis, CaseFile } from "@/lib/types";
+import { getLang, t, tf } from "@/lib/i18n";
 import type * as z from "zod/v4";
 import { ExtractZ, PeopleZ, RankingsZ, RoastsZ, type Extract } from "@/lib/ai/schemas";
 import { buildChunks, renderIds, roster, statsDigest } from "./digest";
@@ -59,23 +60,23 @@ export async function runAnalysis(c: CaseFile, onProgress: (p: Progress) => void
   const total = chunks.length + 3;
   let done = 0;
   const tick = (step: string) => onProgress({ step, done: ++done, total });
-  onProgress({ step: `Reading ${chunks.length} excerpt${chunks.length > 1 ? "s" : ""}…`, done: 0, total });
+  onProgress({ step: tf(chunks.length > 1 ? "Reading {n} excerpts…" : "Reading {n} excerpt…", { n: chunks.length }), done: 0, total });
 
   const extracts: Extract[] = await pool(chunks, 3, async (chunk, i) => {
-    const x = await post("/api/ai/extract", { roster: r, digest, chunk, chunkIndex: i, chunkCount: chunks.length }, ExtractZ, signal);
-    tick(`Read excerpt ${i + 1} of ${chunks.length}`);
+    const x = await post("/api/ai/extract", { roster: r, digest, chunk, chunkIndex: i, chunkCount: chunks.length, lang: getLang() }, ExtractZ, signal);
+    tick(tf("Read excerpt {i} of {n}", { i: i + 1, n: chunks.length }));
     return x;
   });
 
   const pack = buildPack(c, extracts, (ids) => renderIds(c, ids));
-  const base = { roster: r, digest, pack };
-  onProgress({ step: "Profiling every suspect…", done, total });
+  const base = { roster: r, digest, pack, lang: getLang() };
+  onProgress({ step: t("Profiling every suspect…"), done, total });
   const people = await post("/api/ai/synthesize", { ...base, task: "people" }, PeopleZ, signal);
-  tick("Profiles written");
-  onProgress({ step: "Handing out awards, roasts and verdicts…", done, total });
+  tick(t("Profiles written"));
+  onProgress({ step: t("Handing out awards, roasts and verdicts…"), done, total });
   const [rankings, roasts] = await Promise.all([
-    post("/api/ai/synthesize", { ...base, task: "rankings" }, RankingsZ, signal).then((x) => (tick("Rankings done"), x)),
-    post("/api/ai/synthesize", { ...base, task: "roasts" }, RoastsZ, signal).then((x) => (tick("Roasts done"), x)),
+    post("/api/ai/synthesize", { ...base, task: "rankings" }, RankingsZ, signal).then((x) => (tick(t("Rankings done")), x)),
+    post("/api/ai/synthesize", { ...base, task: "roasts" }, RoastsZ, signal).then((x) => (tick(t("Roasts done")), x)),
   ]);
   const status = await fetch("/api/status").then((x) => x.json()).catch(() => ({}));
   return mergeAnalysis(c, { extracts, people, rankings, roasts, model: status?.ai?.model ?? "claude", sampled, chunks: chunks.length });

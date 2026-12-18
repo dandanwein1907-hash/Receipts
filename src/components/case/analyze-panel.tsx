@@ -1,4 +1,5 @@
 "use client";
+import { t, tf } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label, Meter } from "@/components/ui/primitives";
@@ -24,7 +25,7 @@ export function useAiStatus() {
     fetch("/api/status")
       .then((r) => r.json())
       .then((j) => setS((cached = j.ai)))
-      .catch(() => setS({ configured: false, model: null, help: "Couldn't reach the server." }));
+      .catch(() => setS({ configured: false, model: null, help: t("Couldn't reach the server.") }));
   }, []);
   return s;
 }
@@ -58,10 +59,10 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
   if (c.isDemo)
     return (
       <div className="border border-heat/40 bg-[color-mix(in_oklab,var(--heat)_5%,transparent)] p-5">
-        <Label className="text-heat">Demo data</Label>
+        <Label className="text-heat">{t("Demo data")}</Label>
         <p className="mt-2 text-[14px] text-paper-dim">
-          This is a fictional friend group. Statistics are real counts of this fake chat; the AI analysis is a hand-written sample showing what a real run produces.{" "}
-          {ai?.configured ? "Import your own chat to run the real thing." : "Live AI isn't configured on this server yet."}
+          {t("This is a fictional friend group. Statistics are real counts of this fake chat; the AI analysis is a hand-written sample showing what a real run produces.")}{" "}
+          {ai?.configured ? t("Import your own chat to run the real thing.") : t("Live AI isn't configured on this server yet.")}
         </p>
       </div>
     );
@@ -70,14 +71,13 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
     return (
       <div className="border border-rule-strong p-5" aria-live="polite">
         <div className="flex items-center justify-between gap-3">
-          <Label className="text-mark">Investigation in progress</Label>
+          <Label className="text-mark">{t("Investigation in progress")}</Label>
           <button onClick={() => abort.current?.abort()} className="font-mono text-[11px] uppercase text-paper-faint hover:text-heat">
-            Cancel
-          </button>
+            {t("Cancel")}</button>
         </div>
         <p className="mt-2 font-display text-2xl">{progress.step}</p>
         <Meter value={progress.total ? progress.done / progress.total : 0} className="mt-4" />
-        <p className="mt-2 text-[12px] text-paper-faint">Usually 1–3 minutes. Keep this tab open.</p>
+        <p className="mt-2 text-[12px] text-paper-faint">{t("Usually 1–3 minutes. Keep this tab open.")}</p>
       </div>
     );
 
@@ -86,10 +86,9 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
   if (!ai.configured)
     return (
       <div className="border border-dashed border-rule-strong p-5">
-        <Label>AI not configured</Label>
+        <Label>{t("AI not configured")}</Label>
         <p className="mt-2 text-[14px] text-paper-dim">
-          Statistics work without AI. Profiles, rankings, roasts, the courtroom and the investigator need a server-side <code className="font-mono text-paper">GEMINI_API_KEY</code> (free tier) or <code className="font-mono text-paper">ANTHROPIC_API_KEY</code>. Want to see what they look like? Open the sample case from the import page.
-        </p>
+          {t("Statistics work without AI. Profiles, rankings, roasts, the courtroom and the investigator need a server-side")}{" "}<code className="font-mono text-paper">{t("GEMINI_API_KEY")}</code> {t("(free tier) or")}{" "}<code className="font-mono text-paper">{t("ANTHROPIC_API_KEY")}</code>{t(". Want to see what they look like? Open the sample case from the import page.")}</p>
       </div>
     );
 
@@ -99,28 +98,27 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
     <div className="border border-rule-strong p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
-          <Label className={has ? "" : "text-mark"}>{has ? `Analyzed ${fmtDate(c.analysis!.generatedAt)}` : "Next step"}</Label>
-          <p className="mt-2 font-display text-2xl leading-tight">{has ? "Re-run the investigation" : "Run the AI investigation"}</p>
+          <Label className={has ? "" : "text-mark"}>{has ? tf("Analyzed {date}", { date: fmtDate(c.analysis!.generatedAt) }) : t("Next step")}</Label>
+          <p className="mt-2 font-display text-2xl leading-tight">{has ? t("Re-run the investigation") : t("Run the AI investigation")}</p>
           <p className="mt-2 text-[13.5px] text-paper-dim">
             {has
-              ? `Covered ${fmtInt(c.analysis!.coverage.messagesSampled)} of ${fmtInt(c.analysis!.coverage.totalMessages)} messages in ${c.analysis!.coverage.chunks} excerpt(s). Re-running replaces it.`
-              : `Sends redacted excerpts of ${fmtInt(c.chat.messages.length)} messages to ${ai.model} for profiles, rankings, roasts and the courtroom. Big chats are sampled by their most eventful conversations.`}
+              ? tf("Covered {a} of {b} messages in {c} excerpt(s). Re-running replaces it.", { a: fmtInt(c.analysis!.coverage.messagesSampled), b: fmtInt(c.analysis!.coverage.totalMessages), c: c.analysis!.coverage.chunks })
+              : tf("Sends redacted excerpts of {n} messages to {model} for profiles, rankings, roasts and the courtroom. Big chats are sampled by their most eventful conversations.", { n: fmtInt(c.chat.messages.length), model: ai.model ?? "AI" })}
           </p>
           <p className="mt-2 flex items-center gap-1.5 text-[12px] text-paper-faint">
-            <IconShield size={13} /> Phone numbers, emails and addresses are masked first. Excluded people&apos;s words are never sent.
-          </p>
+            <IconShield size={13} /> {t("Phone numbers, emails and addresses are masked first. Excluded people's words are never sent.")}</p>
           {ai.dataNotice && (
-            <p className="mt-2 flex gap-1.5 border-l-2 border-heat pl-2 text-[12.5px] text-paper-dim">
+            <p className="mt-2 flex gap-1.5 border-s-2 border-heat ps-2 text-[12.5px] text-paper-dim">
               <IconWarning size={13} className="mt-0.5 shrink-0 text-heat" /> {ai.dataNotice}
             </p>
           )}
         </div>
         <Button onClick={start} variant={has ? "outline" : "primary"}>
-          <IconSpark size={16} /> {has ? "Re-run" : "Investigate"}
+          <IconSpark size={16} /> {has ? t("Re-run") : t("Investigate")}
         </Button>
       </div>
       {(error || c.error) && (
-        <p role="alert" className="mt-4 flex gap-2 border-l-2 border-heat pl-3 text-[13.5px] text-heat">
+        <p role="alert" className="mt-4 flex gap-2 border-s-2 border-heat ps-3 text-[13.5px] text-heat">
           <IconWarning size={15} className="mt-0.5 shrink-0" /> {error || c.error}
         </p>
       )}

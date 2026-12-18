@@ -1,4 +1,5 @@
 "use client";
+import { t, tf } from "@/lib/i18n";
 import { useState } from "react";
 import { useCaseData } from "@/components/case/use-case";
 import { EvidenceList, NoAnalysisNote, Transcript, rangeIds } from "@/components/case/evidence";
@@ -11,11 +12,11 @@ import type { MomentCategory } from "@/lib/types";
 
 function Rating({ n }: { n: number }) {
   return (
-    <span className="flex items-center gap-0.5" aria-label={`Comedy rating ${n} of 10`} title={`Comedy rating ${n}/10`}>
+    <span className="flex items-center gap-0.5" aria-label={tf("Comedy rating {n} of 10", { n })} title={tf("Comedy rating {n}/10", { n })}>
       {Array.from({ length: 10 }, (_, i) => (
         <span key={i} className={cn("h-3 w-1.5", i < n ? (n >= 9 ? "bg-heat" : "bg-mark") : "bg-ink-3")} />
       ))}
-      <span className="ml-2 font-mono text-[11px] text-paper-dim">{n}/10</span>
+      <span className="ms-2 font-mono text-[11px] text-paper-dim">{n}/10</span>
     </span>
   );
 }
@@ -30,11 +31,11 @@ export function DramaView() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <SectionHead no={4} kicker="Incident reports" title={<>Arguments, twists, and <em className="italic text-mark">crimes</em>.</>} aside="Real excerpts with real timestamps. Ratings are the AI's opinion and should be treated as such." />
+      <SectionHead no={4} kicker={t("Incident reports")} title={<>{t("Arguments, twists, and")}{" "}<em className="italic text-mark">{t("crimes")}</em>.</>} aside={t("Real excerpts with real timestamps. Ratings are the AI's opinion and should be treated as such.")} />
 
       <section className="mt-10">
         <div className="flex items-baseline justify-between">
-          <Label className="text-paper-dim">Who talks to whom</Label>
+          <Label className="text-paper-dim">{t("Who talks to whom")}</Label>
           <BasisBadge basis="fact" />
         </div>
         <div className="mt-3 border border-rule bg-ink-1 p-2">
@@ -44,16 +45,16 @@ export function DramaView() {
 
       {!analysis ? (
         <div className="mt-10">
-          <NoAnalysisNote what="Iconic moments, inside jokes and disagreements" />
+          <NoAnalysisNote what={t("Iconic moments, inside jokes and disagreements")} />
         </div>
       ) : (
         <>
           <section className="mt-16">
-            <SectionHead kicker="The most iconic moments" title="The incident log" />
+            <SectionHead kicker={t("The most iconic moments")} title={t("The incident log")} />
             <div className="mt-6 flex flex-wrap gap-1.5">
               {(["all", ...cats] as const).map((k) => (
                 <button key={k} onClick={() => setCat(k)} className={cn("px-3 py-1.5 text-[13px]", cat === k ? "bg-paper text-ink-0" : "text-paper-dim hover:text-paper")}>
-                  {k === "all" ? "All" : MOMENT_LABEL[k]}
+                  {k === "all" ? t("All") : t(MOMENT_LABEL[k])}
                 </button>
               ))}
             </div>
@@ -65,7 +66,7 @@ export function DramaView() {
                     <div>
                       <div className="flex flex-wrap items-center gap-3">
                         <ExhibitTag n={i + 1} />
-                        <Label className={m.comedyRating >= 9 ? "text-heat" : ""}>{MOMENT_LABEL[m.category]}</Label>
+                        <Label className={m.comedyRating >= 9 ? "text-heat" : ""}>{t(MOMENT_LABEL[m.category])}</Label>
                       </div>
                       <h3 className="mt-3 font-display text-[34px] leading-[1.05] text-balance">{m.title}</h3>
                       <p className="mt-3 text-[15px] leading-relaxed text-paper-dim text-pretty">{m.explanation}</p>
@@ -92,7 +93,7 @@ export function DramaView() {
             <section className="mt-16 grid gap-12 lg:grid-cols-2">
               {d.insideJokes.length > 0 && (
                 <div>
-                  <SectionHead kicker="Inside jokes" title="Lore" />
+                  <SectionHead kicker={t("Inside jokes")} title={t("Lore")} />
                   <ul className="mt-6 flex flex-col gap-6">
                     {d.insideJokes.map((j) => (
                       <li key={j.name}>
@@ -112,12 +113,12 @@ export function DramaView() {
               <div className="flex flex-col gap-12">
                 {d.frequentDisagreements.length > 0 && (
                   <div>
-                    <SectionHead kicker="Recurring beef" title="Who disagrees with whom" />
+                    <SectionHead kicker={t("Recurring beef")} title={t("Who disagrees with whom")} />
                     <ul className="mt-6 flex flex-col gap-6">
                       {d.frequentDisagreements.map((x) => (
                         <li key={x.a + x.b + x.about}>
                           <p className="flex items-center gap-2 font-medium">
-                            <Avatar name={name(x.a)} colorIndex={color(x.a)} size={20} /> {name(x.a)} <span className="text-heat">vs</span> <Avatar name={name(x.b)} colorIndex={color(x.b)} size={20} /> {name(x.b)}
+                            <Avatar name={name(x.a)} colorIndex={color(x.a)} size={20} /> {name(x.a)} <span className="text-heat">{t("vs")}</span> <Avatar name={name(x.b)} colorIndex={color(x.b)} size={20} /> {name(x.b)}
                           </p>
                           <p className="mt-1 text-[14px] text-paper-dim">{x.about}</p>
                           <EvidenceList evidence={x.evidence} />
@@ -128,7 +129,7 @@ export function DramaView() {
                 )}
                 {d.moodShifters.length > 0 && (
                   <div>
-                    <SectionHead kicker="Mood shifters" title="Who changes the room" />
+                    <SectionHead kicker={t("Mood shifters")} title={t("Who changes the room")} />
                     <ul className="mt-6 flex flex-col gap-6">
                       {d.moodShifters.map((x) => (
                         <li key={x.participantId + x.how}>
@@ -144,7 +145,7 @@ export function DramaView() {
                 )}
                 {d.overlooked.length > 0 && (
                   <div>
-                    <SectionHead kicker="Left on read" title="Who gets overlooked" />
+                    <SectionHead kicker={t("Left on read")} title={t("Who gets overlooked")} />
                     <ul className="mt-4 flex flex-col gap-3 text-[14px] text-paper-dim">
                       {d.overlooked.map((o) => (
                         <li key={o.participantId}>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { LangRoot } from "@/components/shell/lang-root";
 
 export const metadata: Metadata = {
   title: { default: "Receipts — group chat intelligence", template: "%s · Receipts" },
@@ -15,7 +16,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="grain min-h-dvh">{children}</body>
+      <body className="grain min-h-dvh">
+        <LangRoot>{children}</LangRoot>
+      </body>
     </html>
   );
 }
