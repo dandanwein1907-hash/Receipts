@@ -1,5 +1,9 @@
 /** Hebrew UI strings, keyed by the English source text. */
 export const HE: Record<string, string> = {
+ "The chat text is over 500 MB. Export a shorter range (or as a .zip) and try again.": "טקסט הצ׳אט מעל 500MB. ייצאו טווח קצר יותר (או כ-‎.zip) ונסו שוב.",
+ "That zip looks damaged (no directory found).": "קובץ ה-zip נראה פגום.",
+ "That zip has no .txt, .json or .csv chat file inside.": "אין בקובץ ה-zip קובץ צ׳אט מסוג ‎.txt, ‎.json או ‎.csv.",
+ "Zips of any size work — photos and videos inside are skipped, only the chat text is read (up to 500 MB).": "zip בכל גודל עובד — תמונות וסרטונים מדולגים, רק טקסט הצ׳אט נקרא (עד 500MB).",
  "(The AI still crowned {name}. Controversial.)": "(ה-AI בכל זאת הכתיר את {name}. שנוי במחלוקת.)",
  "(free tier) or": "(חינמי) או",
  ". Want to see what they look like? Open the sample case from the import page.": ". רוצים לראות איך זה נראה? פתחו את תיק הדוגמה מעמוד הייבוא.",

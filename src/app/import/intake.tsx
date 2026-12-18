@@ -56,7 +56,7 @@ export function Intake() {
       } catch (e) {
         const err = e as Error & { code?: string; choices?: Choice[] };
         if (err.code === "PICK_CHAT" && err.choices) return setStage({ kind: "pick", choices: err.choices, files });
-        setError(err.message);
+        setError(t(err.message));
         setStage({ kind: "intake" });
       }
     },
@@ -73,7 +73,7 @@ export function Intake() {
     } catch (e) {
       const err = e as Error & { code?: string; choices?: Choice[] };
       if (err.code === "PICK_CHAT" && err.choices) return setStage({ kind: "pick", choices: err.choices, text: paste });
-      setError(err.message);
+      setError(t(err.message));
       setStage({ kind: "intake" });
     }
   };
@@ -200,6 +200,7 @@ export function Intake() {
             <IconUpload size={32} className={drag ? "text-mark" : "text-paper-faint"} />
             <p className="font-display text-3xl">{drag ? t("Let go. We've got it.") : t("Drop the chat here")}</p>
             <p className="max-w-sm text-[14px] text-paper-dim">{t(".txt · .json · .csv · .zip — or click to choose. Multiple Instagram/Messenger parts are merged; TikTok exports let you pick a chat.")}</p>
+            <p className="max-w-sm text-[12px] text-paper-dim/80">{t("Zips of any size work — photos and videos inside are skipped, only the chat text is read (up to 500 MB).")}</p>
             <input
               ref={inputRef}
               type="file"

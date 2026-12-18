@@ -5,6 +5,8 @@
  */
 import type { ChatStats, ParsedChat } from "@/lib/types";
 import type { InputFile, ParseOptions } from "./index";
+
+const MAX_TEXT = 500 * 1024 * 1024;
 import type { WorkerRequest, WorkerResponse } from "./worker";
 
 type Req = WorkerRequest extends infer R ? (R extends { id: number } ? Omit<R, "id"> : never) : never;
@@ -51,8 +53,17 @@ async function run<T>(req: Req): Promise<T> {
   });
 }
 
+const isZip = (f: File) => /\.zip$/i.test(f.name) || f.type === "application/zip" || f.type === "application/x-zip-compressed";
+
 export async function parseFilesAsync(files: File[], opts?: ParseOptions): Promise<ParsedChat> {
-  const input: InputFile[] = await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
+  const { extractChatFiles } = await import("./zip-lazy");
+  const input: InputFile[] = [];
+  for (const f of files) {
+    // zips: read only the chat files from inside (media is skipped, never loaded)
+    if (isZip(f)) input.push(...(await extractChatFiles(f, MAX_TEXT)));
+    else if (f.size > MAX_TEXT) throw Object.assign(new Error("The chat text is over 500 MB. Export a shorter range (or as a .zip) and try again."), { code: "TOO_BIG" });
+    else input.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+  }
   return run<ParsedChat>({ type: "parseFiles", files: input, opts });
 }
 export const parseTextAsync = (text: string, opts?: ParseOptions) => run<ParsedChat>({ type: "parseText", text, opts });

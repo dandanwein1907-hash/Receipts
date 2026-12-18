@@ -14,7 +14,8 @@ export interface InputFile {
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-const MAX_BYTES = 200 * 1024 * 1024;
+/** Max chat TEXT (after media is skipped). Zips can be far bigger — media inside them is never read. */
+export const MAX_BYTES = 500 * 1024 * 1024;
 
 function expandZips(files: InputFile[]): InputFile[] {
   const out: InputFile[] = [];
@@ -49,7 +50,7 @@ function parseJson(objs: any[], opts: ParseOptions = {}): ParsedChat {
 /** Entry point: one or more files (zips expanded, Meta multi-part merged). */
 export function parseFiles(input: InputFile[], opts: ParseOptions = {}): ParsedChat {
   const total = input.reduce((a, f) => a + f.bytes.byteLength, 0);
-  if (total > MAX_BYTES) throw new ParseError("That's over 200 MB. Export without media and try again.", "TOO_BIG");
+  if (total > MAX_BYTES) throw new ParseError("The chat text is over 500 MB. Export a shorter range (or as a .zip) and try again.", "TOO_BIG");
   const files = expandZips(input);
   const dec = new TextDecoder("utf-8");
   const jsons = files.filter((f) => /\.json$/i.test(f.name));
