@@ -24,7 +24,7 @@ export function aiProvider(): Provider | null {
 
 export function aiModel(p: Provider | null = aiProvider()): string | null {
   if (p === "anthropic") return process.env.RECEIPTS_MODEL || "claude-opus-5-5";
-  if (p === "gemini") return process.env.GEMINI_MODEL || "gemini-flash-latest";
+  if (p === "gemini") return process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
   return null;
 }
 

@@ -15,20 +15,61 @@ const key = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || ""
 type Part = { text: string };
 type Content = { role: "user" | "model"; parts: Part[] };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Free tier has per-minute caps: on 429, wait the delay Google suggests (≤60s) and retry, up to 3 times. */
+/** Free models get overloaded; fall through these (after the configured one) when that happens. */
+const FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"];
+
 async function call(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
-  const res = await fetch(`${BASE}/${aiModel("gemini")}:${path}`, {
+  const models = [...new Set([aiModel("gemini")!, ...FALLBACKS])];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callOnce(models[attempt % models.length], path, body, signal);
+    } catch (e) {
+      if (!(e instanceof RateLimited) || attempt >= 5) throw e instanceof RateLimited ? new AiError("Gemini is busy or its free-tier limit was hit. Wait a minute and retry (or use a smaller chat).", 429) : e;
+      await sleep(e.waitMs || 1500 * (attempt + 1)); // overload: next model, short pause
+    }
+  }
+}
+
+class RateLimited extends Error {
+  constructor(public waitMs: number) {
+    super("rate limited");
+  }
+}
+
+async function callOnce(model: string, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const res = await fetch(`${BASE}/${model}:${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
     body: JSON.stringify(body),
     signal: signal ?? AbortSignal.timeout(5 * 60_000),
   });
   if (!res.ok) {
-    const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+    const j = (await res.json().catch(() => ({}))) as { error?: { message?: string; details?: Array<{ retryDelay?: string }> } };
     const msg = j.error?.message ?? "";
+    if (res.status === 503 || res.status === 500) {
+      console.warn("[gemini]", res.status, msg.slice(0, 200));
+      throw new RateLimited(0); // "high demand" — back off and retry
+    }
+    if (res.status === 429) {
+      const d = j.error?.details?.find((x) => x.retryDelay)?.retryDelay;
+      const secs = d ? parseFloat(d) : 20;
+      // a daily quota usually comes with no/long delay — don't hang on it
+      console.warn("[gemini] 429, retry in", secs, "s:", msg.slice(0, 300));
+      if (Number.isFinite(secs) && secs <= 60) throw new RateLimited(Math.max(2, secs) * 1000 + 500);
+    }
     if (res.status === 400 && /API key/i.test(msg)) throw new AiError("The server's Gemini key was rejected. Check GEMINI_API_KEY.", 503);
     if (res.status === 401 || res.status === 403) throw new AiError("The server's Gemini key was rejected. Check GEMINI_API_KEY.", 503);
-    if (res.status === 429) throw new AiError("Gemini's free-tier limit was hit. Wait a minute and retry (or use a smaller chat).", 429);
-    if (res.status === 404) throw new AiError(`Gemini model not found: ${aiModel("gemini")}. Set GEMINI_MODEL.`, 503);
+    if (res.status === 429) {
+      console.warn("[gemini] 429:", msg.slice(0, 300));
+      throw new AiError(/per.?day|daily/i.test(msg) ? "Gemini's free daily limit is used up. It resets tomorrow (or add a paid key)." : "Gemini is busy or its free-tier limit was hit. Wait a minute and retry (or use a smaller chat).", 429);
+    }
+    if (res.status === 404) {
+      console.warn("[gemini] 404 for", model);
+      throw new RateLimited(1); // model retired for this key → try the next one
+    }
     throw new AiError(`Gemini error (${res.status})${msg ? `: ${msg.slice(0, 200)}` : ""}`, 502);
   }
   return res;

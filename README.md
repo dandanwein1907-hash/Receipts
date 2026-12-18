@@ -18,7 +18,7 @@ Without a key: import + all statistics work fully, the investigator runs in keyw
 | `GEMINI_API_KEY` | **Free AI.** Get one at aistudio.google.com/apikey. Free tier: Google may use submitted content to improve its products — the app warns users before sending. |
 | `ANTHROPIC_API_KEY` | Claude (paid). Used if set, unless `RECEIPTS_PROVIDER=gemini`. |
 | `RECEIPTS_PROVIDER` | `anthropic` or `gemini` when both keys exist |
-| `GEMINI_MODEL` | default `gemini-flash-latest` |
+| `GEMINI_MODEL` | default `gemini-flash-lite-latest` (roomiest free limits; `gemini-flash-latest` is smarter but often overloaded) |
 | `RECEIPTS_MODEL` | Claude model, default `claude-opus-5-5` |
 | `RECEIPTS_RATE_LIMIT` | AI requests per IP per 10 min (default 60) |
 
