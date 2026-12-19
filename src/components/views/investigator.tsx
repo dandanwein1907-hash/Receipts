@@ -7,7 +7,7 @@ import { Transcript } from "@/components/case/evidence";
 import { Avatar, BasisBadge, Label, SectionHead } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { IconArrowRight, IconMagnifier, IconTrash } from "@/components/icons";
-import { buildIndex, search, packExcerpt, dateHits } from "@/lib/analysis/retrieve";
+import { buildIndex, search, packExcerpt, dateHits, rangeHits, chatRangeIso, exactCounts } from "@/lib/analysis/retrieve";
 import { renderIds, roster, statsDigest } from "@/lib/analysis/digest";
 import { PlanZ } from "@/lib/ai/schemas";
 import { useCases } from "@/lib/store/case-store";
@@ -74,6 +74,15 @@ function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => v
   );
 }
 
+/** The model ends with "FOLLOWUPS: a | b | c" — split it off for chips. */
+function splitFollowups(text: string): { main: string; followups: string[] } {
+  const m = text.match(/\n[ \t]*[*_]*FOLLOW[\s\S]*$/i);
+  if (!m) return { main: text, followups: [] };
+  const tail = m[0].replace(/^[\s*_]*FOLLOW-?UPS?[*_]*:?/i, "");
+  const followups = tail.split(/\||\n/).map((x) => x.replace(/^[\s\-*•\d.]+/, "").replace(/[*_]+$/, "").trim()).filter((x) => x.length > 3 && x.length < 200).slice(0, 3);
+  return { main: text.slice(0, m.index).trimEnd(), followups };
+}
+
 /** Server caps excerpts at 160k chars; cut on a line boundary if the estimate was off. */
 const fitExcerpt = (s: string, max = 158_000) => (s.length <= max ? s : s.slice(0, s.lastIndexOf("\n", max)));
 
@@ -102,17 +111,21 @@ export function InvestigatorView() {
       const mentioned = humans.filter((h) => new RegExp(`\\b${h.displayName.split(/\s+/)[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(question)).map((h) => h.id);
       let queries = [question];
       let people = mentioned;
+      let planRanges: Array<{ from: string; to: string }> = [];
+      let countTerms: string[] = [];
       let wantsSamples = /investigat|everything about|full|profile|who is/i.test(question) && mentioned.length > 0;
 
       if (aiMode) {
         setBusy(t("Planning the search…"));
-        const res = await fetch("/api/ai/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roster: roster(c), question, lang: getLang() }) });
+        const res = await fetch("/api/ai/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ roster: roster(c), question, lang: getLang(), today: new Date().toISOString().slice(0, 10), chatRange: chatRangeIso(c), history: history.slice(-4).map((h) => h.question.slice(0, 600)) }) });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error ?? "Planning failed");
         const plan = PlanZ.parse(j);
         queries = [question, ...plan.queries];
         people = [...new Set([...mentioned, ...plan.people.filter((p) => humans.some((h) => h.id === p))])];
         wantsSamples ||= plan.wantsSamples;
+        planRanges = plan.dateRanges ?? [];
+        countTerms = plan.countTerms ?? [];
       }
 
       setBusy(t("Searching the chat…"));
@@ -147,7 +160,9 @@ export function InvestigatorView() {
         return;
       }
       // dates in the question ("10.12") → every message from that day
-      const dated = dateHits(c, [question, ...queries].join(" "));
+      const regexDated = dateHits(c, question);
+      const planned = rangeHits(c, planRanges);
+      const dated = { ids: [...new Set([...regexDated.ids, ...planned])].sort((a, b) => a - b), days: [...regexDated.days, ...planRanges.map((r) => (r.from === r.to ? r.from : `${r.from}..${r.to}`))] };
       const ranked = [...hits.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
       const extra = ids.filter((id) => !hits.has(id));
       const excerptIds = packExcerpt(c, { dateIds: dated.ids, ranked, extra, budget: 140_000 });
@@ -169,9 +184,10 @@ export function InvestigatorView() {
           question,
           lang: getLang(),
           excerpts: fitExcerpt((note ? note + "\n\n" : "") + renderIds(c, excerptIds)),
-          history: history.slice(-3).flatMap((h) => [
+          counts: exactCounts(c, countTerms, dated.ids).slice(0, 20_000) || undefined,
+          history: history.slice(-6).flatMap((h) => [
             { role: "user", content: h.question },
-            { role: "assistant", content: h.answer.slice(0, 4000) },
+            { role: "assistant", content: splitFollowups(h.answer).main.slice(0, 2500) },
           ]),
         }),
       });
@@ -223,6 +239,8 @@ export function InvestigatorView() {
           </div>
         )}
         {items.map((it, i) => {
+          const { followups } = splitFollowups(it.answer);
+          const isLast = i === items.length - 1 && !busy;
           const cited = [...it.answer.matchAll(/#(\d+)/g)].map((m) => Number(m[1])).filter(valid);
           return (
             <div key={it.at + i} className="flex flex-col gap-4">
@@ -233,7 +251,7 @@ export function InvestigatorView() {
                   <BasisBadge basis={it.mode === "ai" ? "interpretation" : "fact"} />
                   {it.mode === "search" && <Label>{t("keyword search")}</Label>}
                 </div>
-                {it.answer ? <Rich text={it.answer} onCite={setFocus} valid={valid} /> : <p className="text-paper-faint">{busy}</p>}
+                {it.answer ? <Rich text={splitFollowups(it.answer).main} onCite={setFocus} valid={valid} /> : <p className="text-paper-faint">{busy}</p>}
                 {cited.length > 0 && (
                   <details className="mt-5 group">
                     <summary className="cursor-pointer font-mono text-[11px] uppercase tracking-wider text-paper-faint hover:text-mark">{t("Receipts (")}{[...new Set(cited)].length})</summary>
@@ -241,6 +259,15 @@ export function InvestigatorView() {
                       <Transcript ids={cited} highlight={focus != null ? [focus] : []} />
                     </div>
                   </details>
+                )}
+                {isLast && followups.length > 0 && (
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {followups.map((f) => (
+                      <button key={f} onClick={() => ask(f)} className="border border-rule-strong px-3 py-1.5 text-start text-[13px] text-paper-dim hover:border-mark hover:text-paper">
+                        {f}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>

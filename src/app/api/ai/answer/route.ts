@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   try {
     if (!aiConfigured()) throw new AiError("AI isn't configured on this server.", 503);
     const b = await readBody(req, AnswerReqZ, 400_000);
-    const context = `${rosterBlock(b.roster)}\n\nSTATS:\n${b.digest}\n\nEXCERPTS (retrieved from the real chat for this question):\n${b.excerpts}`;
+    const context = `${rosterBlock(b.roster)}\n\nSTATS:\n${b.digest}${b.counts ? `\n\nEXACT COUNTS (computed over the WHOLE chat, not just the excerpts):\n${b.counts}` : ""}\n\nEXCERPTS (retrieved from the real chat for this question):\n${b.excerpts}`;
     const enc = new TextEncoder();
     if (aiProvider() === "gemini") {
       const ac = new AbortController();
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       const body = new ReadableStream<Uint8Array>({
         async start(ctrl) {
           try {
-            for await (const t of geminiStream(contents, ac.signal)) ctrl.enqueue(enc.encode(t));
+            for await (const t of geminiStream(contents, ac.signal, { smart: true })) ctrl.enqueue(enc.encode(t));
           } catch (e) {
             ctrl.enqueue(enc.encode(`\n\n_Error: ${toAiError(e).message}_`));
           } finally {

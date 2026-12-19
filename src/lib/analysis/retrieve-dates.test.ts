@@ -30,8 +30,28 @@ describe("packExcerpt", () => {
   });
   it("date messages come first under a tight budget", () => {
     const c = mk([[2026, 1, 1], [2026, 1, 2]], 100);
-    const ids = packExcerpt(c, { dateIds: Array.from({ length: 100 }, (_, i) => 100 + i), ranked: [0], extra: [], budget: 100 * 48 });
+    const ids = packExcerpt(c, { dateIds: Array.from({ length: 100 }, (_, i) => 100 + i), ranked: [], extra: [], budget: 100 * 48 });
     expect(ids.length).toBe(100);
     expect(ids[0]).toBe(100);
+  });
+});
+
+import { exactCounts, rangeHits } from "./retrieve";
+describe("exactCounts + rangeHits", () => {
+  const c = {
+    chat: {
+      participants: [{ id: "a", displayName: "Dana", included: true }, { id: "b", displayName: "Yossi", included: true }],
+      messages: [
+        { id: 0, authorId: "a", kind: "text", text: "חחח סורי סורי", ts: new Date(2026, 2, 1).getTime() },
+        { id: 1, authorId: "b", kind: "text", text: "סורי", ts: new Date(2026, 2, 2).getTime() },
+        { id: 2, authorId: "b", kind: "text", text: "lol", ts: new Date(2026, 3, 1).getTime() },
+      ],
+    },
+  } as unknown as CaseFile;
+  it("counts every occurrence per person", () => {
+    expect(exactCounts(c, ["סורי"])).toBe('"סורי" — 3 times total: Dana: 2 times in 1 messages; Yossi: 1 times in 1 messages');
+  });
+  it("planner ranges select by day", () => {
+    expect(rangeHits(c, [{ from: "2026-03-01", to: "2026-03-31" }])).toEqual([0, 1]);
   });
 });

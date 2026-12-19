@@ -22,12 +22,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Free models get overloaded; fall through these (after the configured one) when that happens. */
 const FALLBACKS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"];
 
-async function call(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
-  const models = [...new Set([aiModel("gemini")!, ...FALLBACKS])];
+/** Stronger model for the investigator's answers (one call per question, so the lower free quota is fine). */
+const SMART = () => process.env.GEMINI_SMART_MODEL || "gemini-flash-latest";
+
+async function call(path: string, body: unknown, signal?: AbortSignal, smart = false): Promise<Response> {
+  const models = [...new Set([...(smart ? [SMART()] : []), aiModel("gemini")!, ...FALLBACKS])];
   for (let attempt = 0; ; attempt++) {
     try {
       return await callOnce(models[attempt % models.length], path, body, signal);
     } catch (e) {
+      // smart model busy / out of quota → drop straight to the regular one, no waiting
+      if (smart && attempt === 0 && (e instanceof RateLimited || (e instanceof AiError && e.status === 429))) continue;
       if (!(e instanceof RateLimited) || attempt >= 5) throw e instanceof RateLimited ? new AiError("Gemini is busy or its free-tier limit was hit. Wait a minute and retry (or use a smaller chat).", 429) : e;
       await sleep(e.waitMs || 1500 * (attempt + 1)); // overload: next model, short pause
     }
@@ -136,8 +141,8 @@ export async function geminiStructured<S extends z.ZodType>(schema: S, opts: { s
 }
 
 /** Streams plain text deltas. */
-export async function* geminiStream(contents: Content[], signal?: AbortSignal): AsyncGenerator<string> {
-  const res = await call("streamGenerateContent?alt=sse", { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { maxOutputTokens: 8000 } }, signal);
+export async function* geminiStream(contents: Content[], signal?: AbortSignal, opts: { smart?: boolean } = {}): AsyncGenerator<string> {
+  const res = await call("streamGenerateContent?alt=sse", { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { maxOutputTokens: 8000, temperature: 0.8 } }, signal, opts.smart);
   const reader = res.body!.getReader();
   const dec = new TextDecoder();
   let buf = "";

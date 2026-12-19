@@ -104,9 +104,14 @@ export const RoastsZ = z.object({
 });
 
 export const PlanZ = z.object({
-  queries: z.array(z.string()).describe("3-8 short keyword searches (words/phrases likely to appear in the actual messages)"),
+  queries: z.array(z.string()).describe("3-8 short keyword searches (words/phrases likely to appear in the actual messages, in the chat's language; slang, spelling variants, emoji)"),
   people: z.array(z.string()).describe("participant ids the question is about; empty if everyone"),
   wantsSamples: z.boolean().describe("true if answering needs a broad sample of a person's messages (e.g. 'full investigation of X')"),
+  dateRanges: z
+    .array(z.object({ from: z.string(), to: z.string() }))
+    .describe("YYYY-MM-DD inclusive ranges the question is about ('yesterday', 'last week', 'in March', 'on 10.12'); resolve using TODAY and the CHAT RANGE; empty if no time is mentioned")
+    .optional(),
+  countTerms: z.array(z.string()).describe("exact words/phrases/emoji to COUNT across the whole chat when the question asks how many / how often / who says X the most; empty otherwise").optional(),
 });
 
 /* ── request bodies (validated server-side) ── */
@@ -114,13 +119,14 @@ const Lang = z.enum(["en", "he"]).optional();
 const Roster = z.array(z.object({ id: z.string().max(20), name: z.string().max(80) })).max(200);
 export const ExtractReqZ = z.object({ lang: Lang, roster: Roster, digest: z.string().max(40_000), chunk: z.string().max(220_000), chunkIndex: z.number().int(), chunkCount: z.number().int() });
 export const SynthReqZ = z.object({ lang: Lang, task: z.enum(["people", "rankings", "roasts"]), roster: Roster, digest: z.string().max(40_000), pack: z.string().max(260_000) });
-export const PlanReqZ = z.object({ lang: Lang, roster: Roster, question: z.string().min(2).max(600) });
+export const PlanReqZ = z.object({ lang: Lang, roster: Roster, question: z.string().min(2).max(600), today: z.string().max(20).optional(), chatRange: z.string().max(60).optional(), history: z.array(z.string().max(600)).max(6).optional() });
 export const AnswerReqZ = z.object({ lang: Lang,
   roster: Roster,
   digest: z.string().max(40_000),
   question: z.string().min(2).max(600),
   excerpts: z.string().max(160_000),
-  history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) })).max(12),
+  counts: z.string().max(20_000).optional(),
+  history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(8000) })).max(16),
 });
 
 export type SynthTask = z.infer<typeof SynthReqZ>["task"];

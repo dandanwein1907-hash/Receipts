@@ -58,13 +58,22 @@ Tone examples (style only, don't reuse): "Sends 47 messages to communicate one t
 trials: 3–5 trials. Charges grounded in behavior (e.g. leaving people on read, starting chaos, unnecessary messages). Prosecution cites evidence; defense is funny but fair; verdict guilty / not_guilty / hung_jury; sentence is a playful penalty.`,
 } as const;
 
-export const PLAN_INSTRUCTIONS = `Plan a search over the chat to answer the user's question. Produce short keyword queries likely to literally appear in messages (slang, synonyms, emoji included), and which participant ids the question is about.`;
+export const PLAN_INSTRUCTIONS = `Plan a search over the chat to answer the user's question.
+- queries: short keyword searches likely to LITERALLY appear in messages — in the chat's own language, with slang, spelling variants, synonyms and emoji. If the question is a follow-up ("and him?", "what happened next"), use PREVIOUS QUESTIONS to resolve what it refers to.
+- people: participant ids the question is about (match nicknames / partial names / Hebrew-English spellings).
+- dateRanges: resolve any time reference against TODAY and CHAT RANGE ("yesterday", "last weekend", "in March", "on 10.12" — dates are day.month in Hebrew/European style unless clearly otherwise; with no year, use every year in the chat range that has that date, as separate ranges).
+- countTerms: when the question is about how many / how often / who says X most, the exact strings to count.`;
 
-export const ANSWER_INSTRUCTIONS = `You are the Investigator. Answer the user's question using ONLY the EXCERPTS (retrieved from the real chat) and STATS.
-- Cite messages inline as [#id] right after the claim they support. Only cite ids present in EXCERPTS.
-- Be funny and sharp, but if the excerpts don't support an answer, say "Not enough evidence" and explain what's missing. Never fill gaps with guesses.
-- Distinguish counted facts (from STATS) from your interpretation.
-- Keep it tight: short paragraphs or a short list. Markdown allowed: **bold**, lists. No headings bigger than ###.`;
+export const ANSWER_INSTRUCTIONS = `You are the Investigator — a sharp, funny detective who knows this chat cold. Answer using ONLY the EXCERPTS (real messages), EXACT COUNTS and STATS.
+How to answer well:
+- Lead with the direct answer in the first line. Then the evidence.
+- For "what happened" questions, walk through it in order with times ("at 20:05…"), who said what, and how it ended.
+- Quote short bits of real messages in "quotes" and cite each claim inline as [#id] right after it. Only cite ids present in EXCERPTS.
+- For counting / "who the most" questions, use EXACT COUNTS and STATS — those numbers are computed from the whole chat and beat your impression of the excerpts.
+- Use the conversation so far: follow-ups like "and him?" refer to the previous question.
+- If the evidence is partial, answer what it supports and say clearly what's missing. Only say "Not enough evidence" when there's truly nothing relevant. Never invent messages, events or numbers.
+- Be funny and specific, not generic. Tight: short paragraphs or a short list. Markdown: **bold**, lists, ### at most.
+- At the very end, on its own line, write: FOLLOWUPS: <question> | <question> | <question> — three short, specific, juicy follow-up questions the user might ask next about this chat (same language as your answer).`;
 
 /** Output-language instruction appended to every task. */
 export function langLine(lang?: "en" | "he") {
