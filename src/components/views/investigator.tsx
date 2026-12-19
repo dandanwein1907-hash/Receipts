@@ -51,24 +51,39 @@ function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => v
         );
       return <Fragment key={key + i}>{part}</Fragment>;
     });
-  const blocks = text.split(/\n{2,}/);
+  // split into blocks; a run of bullet lines becomes its own block even without a blank line before it
+  const blocks: string[] = [];
+  for (const chunk of text.split(/\n{2,}/)) {
+    let cur: string[] = [];
+    let curIsList: boolean | null = null;
+    for (const l of chunk.split("\n")) {
+      const isList = /^\s*([-*•]|\d+\.)\s/.test(l);
+      if (curIsList !== null && isList !== curIsList && !(curIsList && !isList && /^\s{2,}/.test(l))) {
+        blocks.push(cur.join("\n"));
+        cur = [];
+      }
+      cur.push(l);
+      curIsList = isList || (curIsList === true && /^\s{2,}/.test(l));
+    }
+    if (cur.length) blocks.push(cur.join("\n"));
+  }
   return (
     <div className="flex flex-col gap-3 text-[15.5px] leading-relaxed">
       {blocks.map((b, i) => {
         const lines = b.split("\n");
-        if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l)))
+        if (/^\s*([-*•]|\d+\.)\s/.test(lines[0]))
           return (
             <ul key={i} className="flex flex-col gap-1.5 ps-1">
               {lines.map((l, j) => (
                 <li key={j} className="flex gap-2">
                   <span className="mt-2.5 size-1 shrink-0 bg-mark" />
-                  <span>{inline(l.replace(/^\s*([-*]|\d+\.)\s/, ""), `${i}-${j}`)}</span>
+                  <span>{inline(l.replace(/^\s*([-*•]|\d+\.)\s/, "").trim(), `${i}-${j}`)}</span>
                 </li>
               ))}
             </ul>
           );
         if (/^#{1,3}\s/.test(b)) return <h4 key={i} className="font-display text-[22px]">{inline(b.replace(/^#{1,3}\s/, ""), `${i}`)}</h4>;
-        return <p key={i}>{inline(b, `${i}`)}</p>;
+        return <p key={i} className="whitespace-pre-line">{inline(b, `${i}`)}</p>;
       })}
     </div>
   );
