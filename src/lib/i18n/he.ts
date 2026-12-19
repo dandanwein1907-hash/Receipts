@@ -1,5 +1,15 @@
 /** Hebrew UI strings, keyed by the English source text. */
 export const HE: Record<string, string> = {
+ "Usually 1–3 minutes. Keep the screen on and this tab open.": "בדרך כלל 1–3 דקות. השאירו את המסך דולק ואת הלשונית פתוחה.",
+ "Connection lost. Keep the screen on and this tab open, then try again.": "החיבור נותק. השאירו את המסך דולק ואת הלשונית פתוחה ונסו שוב.",
+ "The model returned something unreadable. Try again.": "ה-AI החזיר תשובה לא קריאה. נסו שוב.",
+ "The AI response didn't match the expected shape.": "תשובת ה-AI לא הייתה בפורמט הנכון. נסו שוב.",
+ "Gemini is busy or its free-tier limit was hit. Wait a minute and retry (or use a smaller chat).": "Gemini עמוס או שנגמרה המכסה החינמית. חכו דקה ונסו שוב (או צ׳אט קטן יותר).",
+ "Gemini's free daily limit is used up. It resets tomorrow (or add a paid key).": "המכסה היומית החינמית של Gemini נגמרה. היא מתאפסת מחר.",
+ "The model ran out of room for this step. Try again or analyze a smaller chat.": "ל-AI נגמר המקום בשלב הזה. נסו שוב או צ׳אט קטן יותר.",
+ "Gemini blocked this request. Try excluding sensitive messages and run again.": "Gemini חסם את הבקשה. נסו להחריג הודעות רגישות ולהריץ שוב.",
+ "Gemini declined this request. Try excluding sensitive messages and run again.": "Gemini סירב לבקשה. נסו להחריג הודעות רגישות ולהריץ שוב.",
+ "Cancelled.": "בוטל.",
  "The chat text is over 500 MB. Export a shorter range (or as a .zip) and try again.": "טקסט הצ׳אט מעל 500MB. ייצאו טווח קצר יותר (או כ-‎.zip) ונסו שוב.",
  "That zip looks damaged (no directory found).": "קובץ ה-zip נראה פגום.",
  "That zip has no .txt, .json or .csv chat file inside.": "אין בקובץ ה-zip קובץ צ׳אט מסוג ‎.txt, ‎.json או ‎.csv.",

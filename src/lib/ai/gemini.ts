@@ -8,6 +8,7 @@ import * as z from "zod/v4";
 import { aiModel } from "./config";
 import { AiError } from "./errors";
 import { SYSTEM } from "./prompts";
+import { forGemini, salvage } from "./salvage";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const key = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "";
@@ -85,27 +86,51 @@ function textOf(j: { candidates?: Array<{ content?: { parts?: Part[] }; finishRe
 
 const stripFence = (s: string) => s.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
 
+let nativeSchema = true; // flips off if this Gemini model rejects responseJsonSchema
+
 export async function geminiStructured<S extends z.ZodType>(schema: S, opts: { shared: string; task: string; maxTokens?: number }): Promise<z.infer<S>> {
-  const jsonSchema = JSON.stringify(z.toJSONSchema(schema));
+  const js = z.toJSONSchema(schema) as object;
+  const jsonSchema = JSON.stringify(js);
   const contents: Content[] = [{ role: "user", parts: [{ text: opts.shared }, { text: `${opts.task}\n\nRespond with ONE JSON object that matches this JSON Schema exactly (no prose, no markdown):\n${jsonSchema}` }] }];
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await call("generateContent", {
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents,
-      generationConfig: { responseMimeType: "application/json", maxOutputTokens: Math.min(opts.maxTokens ?? 16000, 65000), temperature: 0.9 },
-    });
-    const raw = textOf(await res.json());
+  let lastErr = "invalid JSON";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const generationConfig: Record<string, unknown> = { responseMimeType: "application/json", maxOutputTokens: Math.min(opts.maxTokens ?? 16000, 65000), temperature: attempt ? 0.6 : 0.9 };
+    if (nativeSchema) generationConfig.responseJsonSchema = forGemini(js);
+    let raw: string;
+    try {
+      const res = await call("generateContent", { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig });
+      raw = textOf(await res.json());
+    } catch (e) {
+      if (nativeSchema && e instanceof AiError && e.status === 502 && /schema|400/i.test(e.message)) {
+        console.warn("[gemini] native schema rejected, falling back:", e.message.slice(0, 200));
+        nativeSchema = false;
+        continue;
+      }
+      if (e instanceof AiError && /ran out of room/.test(e.message) && attempt < 2) continue;
+      throw e;
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(stripFence(raw));
     } catch {
-      parsed = undefined;
+      const m = raw.match(/\{[\s\S]*\}/);
+      try {
+        parsed = m ? JSON.parse(m[0]) : undefined;
+      } catch {
+        parsed = undefined;
+      }
     }
     const r = schema.safeParse(parsed);
     if (r.success) return r.data;
-    // one repair round: show the model its own output and the validation error
-    contents.push({ role: "model", parts: [{ text: raw.slice(0, 60_000) }] });
-    contents.push({ role: "user", parts: [{ text: `That didn't match the schema: ${r.error ? r.error.message.slice(0, 2000) : "invalid JSON"}. Return the corrected JSON object only.` }] });
+    // salvage: coerce types, drop broken items instead of failing everything
+    const s2 = schema.safeParse(salvage(js, parsed));
+    if (s2.success) return s2.data;
+    lastErr = r.error ? r.error.message.slice(0, 2000) : "invalid JSON";
+    console.warn("[gemini] schema mismatch, attempt", attempt, lastErr.slice(0, 300));
+    if (attempt === 0) {
+      contents.push({ role: "model", parts: [{ text: raw.slice(0, 60_000) }] });
+      contents.push({ role: "user", parts: [{ text: `That didn't match the schema: ${lastErr}. Return the corrected JSON object only.` }] });
+    }
   }
   throw new AiError("The model returned something unreadable. Try again.", 502);
 }

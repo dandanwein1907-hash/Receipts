@@ -28,13 +28,40 @@ export class ApiError extends Error {
   }
 }
 
-async function post<S extends z.ZodType>(url: string, body: unknown, schema: S, signal?: AbortSignal): Promise<z.infer<S>> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((res, rej) => {
+    const t = setTimeout(res, ms);
+    signal?.addEventListener("abort", () => (clearTimeout(t), rej(new DOMException("Aborted", "AbortError"))), { once: true });
+  });
+
+async function postOnce<S extends z.ZodType>(url: string, body: unknown, schema: S, signal?: AbortSignal): Promise<z.infer<S>> {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    // phones drop requests when the screen locks or the app is switched
+    throw new ApiError("Connection lost. Keep the screen on and this tab open, then try again.", 0);
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(json.error ?? `Request failed (${res.status})`, res.status);
   const parsed = schema.safeParse(json);
   if (!parsed.success) throw new ApiError("The AI response didn't match the expected shape.", 502);
   return parsed.data;
+}
+
+/** Retries busy / flaky / dropped steps instead of failing the whole investigation. */
+async function post<S extends z.ZodType>(url: string, body: unknown, schema: S, signal?: AbortSignal): Promise<z.infer<S>> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await postOnce(url, body, schema, signal);
+    } catch (e) {
+      const st = e instanceof ApiError ? e.status : -1;
+      const retryable = st === 0 || st === 429 || (st >= 500 && st !== 503); // 503 = not configured / bad key
+      if (!retryable || attempt >= 3 || signal?.aborted) throw e;
+      await sleep(st === 429 ? 20_000 : 3000 * (attempt + 1), signal);
+    }
+  }
 }
 
 async function pool<T, R>(items: T[], n: number, fn: (t: T, i: number) => Promise<R>): Promise<R[]> {

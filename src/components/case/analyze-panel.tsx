@@ -44,14 +44,20 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
     abort.current = new AbortController();
     const prev = c.status;
     await save({ ...c, status: "analyzing" });
+    // keep phones from sleeping mid-run (a locked screen kills the requests)
+    let lock: { release(): Promise<void> } | null = null;
+    try {
+      lock = await (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen") ?? null;
+    } catch {}
     try {
       const analysis = await runAnalysis(c, setProgress, abort.current.signal);
       await save({ ...c, analysis, status: "analyzed", updatedAt: Date.now(), error: undefined });
     } catch (e) {
-      const msg = (e as Error).name === "AbortError" ? "Cancelled." : (e as Error).message;
+      const msg = t((e as Error).name === "AbortError" ? "Cancelled." : (e as Error).message);
       setError(msg);
       await save({ ...c, status: prev === "analyzing" ? "stats_ready" : prev, error: msg });
     } finally {
+      lock?.release().catch(() => {});
       setProgress(null);
     }
   };
@@ -77,7 +83,7 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
         </div>
         <p className="mt-2 font-display text-2xl">{progress.step}</p>
         <Meter value={progress.total ? progress.done / progress.total : 0} className="mt-4" />
-        <p className="mt-2 text-[12px] text-paper-faint">{t("Usually 1–3 minutes. Keep this tab open.")}</p>
+        <p className="mt-2 text-[12px] text-paper-faint">{t("Usually 1–3 minutes. Keep the screen on and this tab open.")}</p>
       </div>
     );
 
@@ -119,7 +125,7 @@ export function AnalyzePanel({ compact }: { compact?: boolean }) {
       </div>
       {(error || c.error) && (
         <p role="alert" className="mt-4 flex gap-2 border-s-2 border-heat ps-3 text-[13.5px] text-heat">
-          <IconWarning size={15} className="mt-0.5 shrink-0" /> {error || c.error}
+          <IconWarning size={15} className="mt-0.5 shrink-0" /> {error || t(c.error ?? "")}
         </p>
       )}
     </div>
