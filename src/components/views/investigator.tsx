@@ -7,7 +7,7 @@ import { Transcript } from "@/components/case/evidence";
 import { Avatar, BasisBadge, Label, SectionHead } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { IconArrowRight, IconMagnifier, IconTrash } from "@/components/icons";
-import { buildIndex, search, withContext } from "@/lib/analysis/retrieve";
+import { buildIndex, search, packExcerpt, dateHits } from "@/lib/analysis/retrieve";
 import { renderIds, roster, statsDigest } from "@/lib/analysis/digest";
 import { PlanZ } from "@/lib/ai/schemas";
 import { useCases } from "@/lib/store/case-store";
@@ -73,6 +73,9 @@ function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => v
     </div>
   );
 }
+
+/** Server caps excerpts at 160k chars; cut on a line boundary if the estimate was off. */
+const fitExcerpt = (s: string, max = 158_000) => (s.length <= max ? s : s.slice(0, s.lastIndexOf("\n", max)));
 
 export function InvestigatorView() {
   const { c, humans, msg, name, color } = useCaseData();
@@ -143,7 +146,16 @@ export function InvestigatorView() {
         await save({ ...c, investigations: [...history, inv] });
         return;
       }
-      const excerptIds = withContext(c, ids, 2, 320);
+      // dates in the question ("10.12") → every message from that day
+      const dated = dateHits(c, [question, ...queries].join(" "));
+      const ranked = [...hits.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+      const extra = ids.filter((id) => !hits.has(id));
+      const excerptIds = packExcerpt(c, { dateIds: dated.ids, ranked, extra, budget: 140_000 });
+      const note = excerptIds.length === c.chat.messages.length
+        ? "NOTE: these excerpts are the ENTIRE chat — every message."
+        : dated.days.length
+          ? `NOTE: the question names a date; ALL messages from ${dated.days.join(", ")} (Y-M-D) are included${dated.ids.every((id) => excerptIds.includes(id)) ? "" : " (as many as fit)"}.`
+          : "";
 
       setBusy(t("Interrogating the evidence…"));
       const inv: Investigation = { question, answer: "", excerptIds, mode: "ai", at: Date.now() };
@@ -156,7 +168,7 @@ export function InvestigatorView() {
           digest: statsDigest(c),
           question,
           lang: getLang(),
-          excerpts: renderIds(c, excerptIds),
+          excerpts: fitExcerpt((note ? note + "\n\n" : "") + renderIds(c, excerptIds)),
           history: history.slice(-3).flatMap((h) => [
             { role: "user", content: h.question },
             { role: "assistant", content: h.answer.slice(0, 4000) },
