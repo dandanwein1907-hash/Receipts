@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/activity/client";
 import { getLang, t, tf } from "@/lib/i18n";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { useCaseData } from "@/components/case/use-case";
@@ -125,6 +126,7 @@ export function InvestigatorView() {
         ids.push(...(c.stats?.hotMessages ?? []).filter((h) => !people.length || people.includes(c.chat.messages[h.id].authorId)).slice(0, 20).map((h) => h.id));
       }
       ids = [...new Set(ids)];
+      track({ type: "question", chat: c.title, question: question.slice(0, 600), mode: aiMode ? "ai" : "search" });
       if (!aiMode) {
         // search mode: only genuine keyword hits, shown with their real text
         const top = [...hits.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([id]) => id);

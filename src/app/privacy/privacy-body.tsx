@@ -10,6 +10,7 @@ import { DeleteAll } from "./delete-all";
 const POINTS: Array<[string, string]> = [
   ["Where your chat lives", "In this browser's IndexedDB. Receipts has no database of messages and no accounts. Another person on another device can never see your case."],
   ["What reaches the server", "Only the excerpts needed for an AI step (profiles, moments, investigator answers), sent over HTTPS to our API route and on to the model provider (Anthropic Claude, or Google Gemini if the server is set up that way). The route doesn't log or store them — but the provider's own terms apply. On Gemini's free tier, Google may use submitted content to improve its products; the app warns you before anything is sent."],
+  ["What the site owner sees", "Your name, the name and size of each chat you open (platform, message count, number of people), and the questions you ask the investigator. Never the messages themselves."],
   ["What gets redacted first", "Phone numbers, email addresses, card-like numbers and street-address patterns are masked before any excerpt leaves your browser."],
   ["Facts vs. interpretation", "Numbers are counted from your export. AI output is labeled as interpretation or entertainment, and quotes are always looked up from your real messages — never written by the model."],
   ["Sharing", "Nothing is shared or posted unless you export it yourself. Wrapped lets you hide names before saving an image."],
