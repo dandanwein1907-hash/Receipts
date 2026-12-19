@@ -29,7 +29,9 @@ async function call(path: string, body: unknown, signal?: AbortSignal, smart = f
   const models = [...new Set([...(smart ? [SMART()] : []), aiModel("gemini")!, ...FALLBACKS])];
   for (let attempt = 0; ; attempt++) {
     try {
-      return await callOnce(models[attempt % models.length], path, body, signal);
+      const model = models[attempt % models.length];
+      // the smart model can queue for a long time on big inputs: if it hasn't started in 15s, use the fast one
+      return await callOnce(model, path, body, signal, smart && attempt === 0 ? 15_000 : undefined);
     } catch (e) {
       // smart model busy / out of quota → drop straight to the regular one, no waiting
       if (smart && attempt === 0 && (e instanceof RateLimited || (e instanceof AiError && e.status === 429))) continue;
@@ -45,13 +47,30 @@ class RateLimited extends Error {
   }
 }
 
-async function callOnce(model: string, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
-  const res = await fetch(`${BASE}/${model}:${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
-    body: JSON.stringify(body),
-    signal: signal ?? AbortSignal.timeout(5 * 60_000),
-  });
+async function callOnce(model: string, path: string, body: unknown, signal?: AbortSignal, headerTimeoutMs?: number): Promise<Response> {
+  const ac = new AbortController();
+  const outer = signal ?? AbortSignal.timeout(5 * 60_000);
+  if (outer.aborted) ac.abort();
+  outer.addEventListener("abort", () => ac.abort(), { once: true });
+  let timedOut = false;
+  const timer = headerTimeoutMs ? setTimeout(() => ((timedOut = true), ac.abort()), headerTimeoutMs) : undefined;
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/${model}:${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key() },
+      body: JSON.stringify(body),
+      signal: ac.signal,
+    });
+  } catch (e) {
+    if (timedOut) {
+      console.warn("[gemini]", model, "slow to start, switching");
+      throw new RateLimited(0);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { error?: { message?: string; details?: Array<{ retryDelay?: string }> } };
     const msg = j.error?.message ?? "";
@@ -140,14 +159,32 @@ export async function geminiStructured<S extends z.ZodType>(schema: S, opts: { s
   throw new AiError("The model returned something unreadable. Try again.", 502);
 }
 
-/** Streams plain text deltas. */
+/** Streams plain text deltas. With smart, tries the stronger model but bails to the fast one if it's slow to start. */
 export async function* geminiStream(contents: Content[], signal?: AbortSignal, opts: { smart?: boolean } = {}): AsyncGenerator<string> {
-  const res = await call("streamGenerateContent?alt=sse", { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { maxOutputTokens: 8000, temperature: 0.8 } }, signal, opts.smart);
-  const reader = res.body!.getReader();
+  const body = { systemInstruction: { parts: [{ text: SYSTEM }] }, contents, generationConfig: { maxOutputTokens: 8000, temperature: 0.8 } };
+  let res = await call("streamGenerateContent?alt=sse", body, signal, opts.smart);
+  let reader = res.body!.getReader();
   const dec = new TextDecoder();
   let buf = "";
+  let started = false;
   for (;;) {
-    const { value, done } = await reader.read();
+    let r: ReadableStreamReadResult<Uint8Array>;
+    if (!started && opts.smart) {
+      const first = reader.read();
+      const timeout = new Promise<"slow">((ok) => setTimeout(() => ok("slow"), 15_000));
+      const won = await Promise.race([first, timeout]);
+      if (won === "slow") {
+        console.warn("[gemini] smart model slow to stream, switching to fast model");
+        reader.cancel().catch(() => {});
+        res = await call("streamGenerateContent?alt=sse", body, signal, false);
+        reader = res.body!.getReader();
+        started = true;
+        continue;
+      }
+      r = won;
+    } else r = await reader.read();
+    started = true;
+    const { value, done } = r;
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i: number;
