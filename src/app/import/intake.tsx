@@ -1,5 +1,4 @@
 "use client";
-import { getMyName, setMyName, track } from "@/lib/activity/client";
 import { t, tf } from "@/lib/i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -148,7 +147,6 @@ export function Intake() {
               stats,
             };
             await save(c);
-            track({ type: "chat", chat: title, platform: chat.platform, messages: chat.messages.length, people: chat.participants.filter((p) => !p.isSystem).length });
             await open(c.id);
             router.push("/dossier/overview");
           } catch (e) {
@@ -309,7 +307,6 @@ function Review({
   const people = [...chat.participants].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   const humans = people.filter((p) => !edits[p.id].isSystem && !edits[p.id].mergeInto);
   const [title, setTitle] = useState(chat.title || `${humans.slice(0, 3).map((p) => edits[p.id].displayName.split(" ")[0]).join(", ")}${humans.length > 3 ? t(" & co.") : ""}`);
-  const [me, setMe] = useState(() => getMyName());
   const nameOf = (id: string) => edits[id]?.displayName ?? id;
   const preview = chat.messages.length > 40 ? [...chat.messages.slice(0, 25), null, ...chat.messages.slice(-10)] : chat.messages;
   const caps = chat.capabilities;
@@ -426,20 +423,13 @@ function Review({
           <Label>{t("Case name")}</Label>
           <input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 block w-full border-b border-rule-strong bg-transparent py-2 font-display text-2xl focus:border-mark focus:outline-none" />
         </label>
-        <label className="sm:w-56">
-          <Label>{t("Your name")}</Label>
-          <input value={me} onChange={(e) => setMe(e.target.value)} placeholder={t("So the owner knows who's who")} className="mt-1 block w-full border-b border-rule-strong bg-transparent py-2 font-display text-2xl placeholder:text-[14px] placeholder:font-sans placeholder:text-paper-ghost focus:border-mark focus:outline-none" />
-        </label>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onCancel}>
             <IconClose size={16} /> {t("Start over")}</Button>
-          <Button size="lg" disabled={humans.length < 1 || !title.trim() || !me.trim()} onClick={() => (setMyName(me), onConfirm(applyMapping(chat, edits), title.trim()))}>
+          <Button size="lg" disabled={humans.length < 1 || !title.trim()} onClick={() => onConfirm(applyMapping(chat, edits), title.trim())}>
             {t("Open the case")}{" "}<IconArrowRight size={18} />
           </Button>
         </div>
-      </div>
-      <p className="mt-3 text-[12px] text-paper-faint">{t("The site owner sees your name, the chat's name and size, and the questions you ask the investigator — never the messages.")}</p>
-      <div>
       </div>
       {error && <p className="mt-3 text-[14px] text-heat">{error}</p>}
     </div>
