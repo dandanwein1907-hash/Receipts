@@ -26,15 +26,15 @@ const SUGGESTIONS = [
 /** Tiny safe markdown: paragraphs, lists, ### headings, **bold**, _italic_, [#id] citations. */
 function Rich({ text, onCite, valid }: { text: string; onCite: (id: number) => void; valid: (id: number) => boolean }) {
   const inline = (s: string, key: string) =>
-    s.split(/(\*\*[^*]+\*\*|_[^_]+_|\[#\d+(?:\s*,\s*#?\d+)*\])/g).map((part, i) => {
+    s.split(/(\*\*[^*]+\*\*|_[^_\s][^_]*_|[[(]#\d+(?:\s*[,،]\s*#?\d+)*[\])]|#\d{1,7}\b)/g).map((part, i) => {
       if (/^\*\*.+\*\*$/.test(part)) return <b key={key + i}>{part.slice(2, -2)}</b>;
       if (/^_.+_$/.test(part)) return <em key={key + i}>{part.slice(1, -1)}</em>;
-      const cite = part.match(/^\[(#\d+(?:\s*,\s*#?\d+)*)\]$/);
+      const cite = part.match(/^[[(](#\d+(?:\s*[,،]\s*#?\d+)*)[\])]$/) ?? part.match(/^(#\d{1,7})$/);
       if (cite)
         return (
           <Fragment key={key + i}>
             {cite[1]
-              .split(",")
+              .split(/[,،]/)
               .map((x) => Number(x.replace(/[#\s]/g, "")))
               .map((id) =>
                 valid(id) ? (
